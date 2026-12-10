@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<!-- 这份文档说明「历史因子面板」要改成什么样。它只有接口和规则，不含实现代码。 -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>历史因子面板接口</title>
+  <style>
+    /* 颜色变量与其它项目文档保持一致，改一处就能整体换色。 */
+    :root { color-scheme: light; --ink: #192c36; --muted: #405963; --line: #cddbdd; --accent: #0a6053; --surface: #eaf5f0; --warn: #7a4a00; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.75 "Microsoft YaHei", "PingFang SC", sans-serif; }
+    main { max-width: 940px; margin: auto; padding: 42px clamp(18px, 5vw, 46px) 64px; }
+    header { border-bottom: 3px solid var(--accent); padding-bottom: 16px; }
+    h1, h2, h3 { line-height: 1.4; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); }
+    h2 { margin: 34px 0 10px; font-size: 23px; }
+    h3 { margin: 22px 0 6px; font-size: 18px; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    p { margin: 9px 0; }
+    .note { color: var(--muted); }
+    .callout { border-left: 3px solid var(--accent); background: var(--surface); padding: 9px 13px; margin: 12px 0; }
+    .warn { border-left: 3px solid var(--warn); background: #fdf6e6; padding: 9px 13px; margin: 12px 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+    th, td { padding: 9px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { background: var(--surface); }
+    code, pre { font-family: Consolas, monospace; }
+    code { background: var(--surface); padding: 1px 5px; border-radius: 3px; }
+    pre { padding: 12px; overflow-x: auto; background: var(--surface); line-height: 1.55; font-size: 13.5px; }
+    ul { margin: 8px 0; padding-left: 22px; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="文档导航"><a href="../index.html">文档索引</a></nav>
+
+  <header>
+    <h1>历史因子面板接口</h1>
+    <p>把「今天的 20 个因子」扩成「五年、1215 行 × 20 列」。这是回测和 MCTS 的前置条件：没有时间序列，权重搜索无从谈起。</p>
+  </header>
+
+  <!-- ================= 1 ================= -->
+  <section aria-labelledby="why">
+    <h2 id="why">一、为什么要改</h2>
+
+    <p>现在 <code>fetch_stock_factor_vector()</code> 返回的是最近一个可用交易日的快照。它够用来"看一眼今天这只股票什么水平"，但不够用来跑回测。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>对比项</th><th>现在的单日快照</th><th>需要的面板</th></tr></thead>
+        <tbody>
+          <tr><td>形状</td><td>20 个数值（一个字典）</td><td>1215 行 × 20 列（一张表）</td></tr>
+          <tr><td>时间维度</td><td>只有最新一天</td><td>五年每一个交易日</td></tr>
+          <tr><td>能做什么</td><td>展示当前因子值</td><td>回测、算 IC、搜权重</td></tr>
+          <tr><td>能算夏普吗</td><td>不能</td><td>能</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      一句话：<strong>快照是「照片」，面板是「录像」。</strong>MCTS 要判断一组权重在过去五年表现如何，必须拿到整段录像。
+    </div>
+  </section>
+
+  <!-- ================= 2 ================= -->
+  <section aria-labelledby="contract">
+    <h2 id="contract">二、目标接口（契约）</h2>
+
+    <h3>函数签名</h3>
+<pre>def fetch_factor_panel(
+    symbol: str,
+    start: str | None = None,      # 缺省 = 最近五年
+    end: str | None = None,        # 缺省 = 最近一个已收盘交易日
+    *,
+    use_cache: bool = True,
+    refresh: bool = False,         # 强制重算，忽略本地缓存
+) -> dict:
+    """返回 {'panel': DataFrame, 'meta': dict}，panel 的索引是交易日。"""</pre>
+
+    <h3>返回结构</h3>
+<pre>{
+  "panel": DataFrame,   # index = DatetimeIndex（交易日，升序）
+                        # columns = 20 列，顺序与 config.FACTOR_NAMES 一致
+  "meta": {
+      "symbol": "600519.SH",
+      "start": "2021-11-23",
+      "end":   "2026-11-21",
+      "rows":  1215,
+      "columns": ["MOM20", ..., "REVG"],   # 与 panel.columns 一致
+      "missing": {"REVG": 12, "ROE": 3},   # 各列 NaN 数量
+      "factor_version": "f20_v1",          # 因子定义版本，改公式就升版本
+      "data_version": "2026-11-21",        # 数据截止日
+      "source": ["baostock", "akshare"],
+      "cached": True
+  }
+}</pre>
+
+    <h3>三条硬性约定</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>约定</th><th>含义</th><th>违反会怎样</th></tr></thead>
+        <tbody>
+          <tr><td>索引是交易日</td><td>升序、无重复、只含开市日</td><td>回测按行号推进时会错位</td></tr>
+          <tr><td>列顺序固定</td><td>与 <code>config.FACTOR_NAMES</code> 完全一致</td><td>权重和因子错配，结果全错</td></tr>
+          <tr><td>只用当天及以前的数据</td><td>第 t 行的每个值，只能由 ≤ t 日的信息算出</td><td>未来函数，回测虚高、答辩作废</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 3 ================= -->
+  <section aria-labelledby="reuse">
+    <h2 id="reuse">三、和现有代码的关系</h2>
+
+    <p>不用从零写。<code>test/check_factor_ic.py</code> 里已经有两条现成的逻辑：</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>现有函数</th><th>它其实在做什么</th><th>怎么复用</th></tr></thead>
+        <tbody>
+          <tr><td><code>_load_history()</code></td><td>取五年日线 + 财务</td><td>抽到 <code>tools/</code> 里，变成公开取数</td></tr>
+          <tr><td><code>_factor_history()</code></td><td>按天算 20 个因子，已有面板雏形</td><td>移进 <code>_helpers.py</code>，改成逐日向量化</td></tr>
+          <tr><td><code>_standardize()</code></td><td>横截面/时序标准化</td><td>评分阶段用，面板本身不标准化</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>建议的三步迁移</h3>
+    <ul>
+      <li><strong>第一步</strong>：在 <code>fetch_stock_factors.py</code> 里新增 <code>fetch_factor_panel()</code>，内部先调用现有的取数函数，再逐日循环算因子。慢一点没关系，先求对。</li>
+      <li><strong>第二步</strong>：把逐日循环改成向量化（<code>rolling</code> / <code>shift</code>），目标 1215 行 300 毫秒以内。</li>
+      <li><strong>第三步</strong>：保留 <code>fetch_stock_factor_vector()</code> 作为薄封装——取面板最后一行，保证老调用方不受影响。</li>
+    </ul>
+
+    <div class="callout">
+      先跑对，再跑快。第一步哪怕要 5 秒，也比向量化写错、结果对不上强。
+    </div>
+  </section>
+
+  <!-- ================= 4 ================= -->
+  <section aria-labelledby="align">
+    <h2 id="align">四、20 列怎么对齐（防未来函数）</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>数据</th><th>对齐规则</th></tr></thead>
+        <tbody>
+          <tr><td>价量类（A–E 组 15 个）</td><td>第 t 行只用 t 日及以前的行情；窗口不足时该行记 NaN，不向前填充</td></tr>
+          <tr><td>财务类（F 组 5 个）</td><td>按<strong>公告可用日</strong>沿用：财报公布后，从公布当天起生效，直到下一期公布</td></tr>
+          <tr><td>停牌日</td><td>保留行（交易日历里有），价量类可能为 NaN；不要删行，否则回测的持有天数会算错</td></tr>
+          <tr><td>复权</td><td>面板里的价量因子基于后复权价计算；存原始价 + 复权因子，面板每次重算</td></tr>
+          <tr><td>缺失值</td><td>一律 NaN，绝不填 0——0 在 z 分数里是"中性"，会被误读成有效信号</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="warn">
+      <strong>最容易犯的错：</strong>用 <code>ffill()</code> 把停牌期的旧值填成新值。这会让停牌期间的因子"看起来一直在动"，回测收益凭空变好。
+    </div>
+  </section>
+
+  <!-- ================= 5 ================= -->
+  <section aria-labelledby="cache">
+    <h2 id="cache">五、缓存与存储</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>层</th><th>存什么</th><th>键 / 表名</th><th>失效条件</th></tr></thead>
+        <tbody>
+          <tr><td>SQLite 源数据</td><td>日线、估值、财务原始字段</td><td><code>stock_factor_sources.sqlite3</code></td><td>抓到新数据 / 发现复权变化</td></tr>
+          <tr><td>Parquet 面板</td><td>算好的 1215×20 面板</td><td><code>storage/factors/{symbol}_{fver}_{dver}.parquet</code></td><td>因子版本或数据版本变化</td></tr>
+          <tr><td>进程内</td><td>本次运行已加载的面板</td><td>字典 <code>{symbol: DataFrame}</code></td><td>进程结束</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>缓存键里必须同时含<strong>因子版本</strong>和<strong>数据版本</strong>：改了公式或补了新数据，旧面板就不能再用。</p>
+
+    <p>体积参考：1215 行 × 20 列 float64 ≈ 190 KB；Parquet 压缩后约 <strong>60–80 KB</strong>。就算把沪深 300 全存一遍也只有 20 MB 左右，不用考虑清理。</p>
+  </section>
+
+  <!-- ================= 6 ================= -->
+  <section aria-labelledby="perf">
+    <h2 id="perf">六、性能预算</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>环节</th><th>目标耗时</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>取数（缓存命中）</td><td>&lt; 50 ms</td><td>SQLite 读五年日线</td></tr>
+          <tr><td>取数（需联网）</td><td>1–3 s</td><td>BaoStock + AkShare</td></tr>
+          <tr><td>算 20 列因子</td><td>&lt; 300 ms</td><td>向量化后</td></tr>
+          <tr><td>落 Parquet</td><td>&lt; 50 ms</td><td>60–80 KB</td></tr>
+          <tr><td><strong>合计（首次）</strong></td><td><strong>&lt; 4 s</strong></td><td>可接受，加 SSE 提示</td></tr>
+          <tr><td><strong>合计（命中）</strong></td><td><strong>&lt; 400 ms</strong></td><td>第二次查询</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 7 ================= -->
+  <section aria-labelledby="edge">
+    <h2 id="edge">七、边界与错误</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>情况</th><th>返回什么</th><th>调用方怎么处理</th></tr></thead>
+        <tbody>
+          <tr><td>新股，上市不足五年</td><td>从上市首日开始的面板，<code>meta.rows</code> 是真实行数</td><td>行数 &lt; 250 时提示"数据不足，结论仅供参考"</td></tr>
+          <tr><td>代码不存在</td><td>抛 <code>SymbolNotFound</code></td><td>返回候选列表让人确认，不猜</td></tr>
+          <tr><td>已退市</td><td>面板到退市日为止，<code>meta.status = "delisted"</code></td><td>决策层直接拒绝</td></tr>
+          <tr><td>财务字段缺失</td><td>F 组对应列为 NaN，其它列正常</td><td>评分时该组贡献记 0，并记录缺失原因</td></tr>
+          <tr><td>接口超时</td><td>重试 3 次后抛错，已有缓存仍可返回</td><td>降级为"用上次缓存，标注数据日期"</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 8 ================= -->
+  <section aria-labelledby="accept">
+    <h2 id="accept">八、验收标准</h2>
+
+    <ol>
+      <li><strong>形状对</strong>：600519 五年返回约 1215 行 × 20 列，列名与顺序等于 <code>config.FACTOR_NAMES</code>。</li>
+      <li><strong>不越界</strong>：抽查任意一行，用截断到该日的数据重算，结果与原值一致（证明没有未来函数）。</li>
+      <li><strong>可复现</strong>：同一 <code>data_version</code> 下连跑两次，面板逐值相等。</li>
+    </ol>
+
+    <div class="callout">
+      第 2 条最关键，也是最容易被跳过的一条。抽查 3 行就够：把数据截到最后一天，重算该行，比对。
+    </div>
+  </section>
+
+  <!-- ================= 9 ================= -->
+  <section aria-labelledby="next">
+    <h2 id="next">九、做完之后接什么</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>顺序</th><th>模块</th><th>输入从哪来</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>评分函数（六组 → 0–100）</td><td>本面板 + <code>config</code> 里的口径</td></tr>
+          <tr><td>2</td><td>回测引擎（净值/夏普/回撤）</td><td>评分序列 + 买卖规则</td></tr>
+          <tr><td>3</td><td><a href="07-MCTS搜索树数据结构.html">MCTS 搜权重</a></td><td>回测引擎 + 六个组系数和偏置</td></tr>
+          <tr><td>4</td><td>风控与输出</td><td>评分 + 回测结果</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note">面板是这四步共同的输入。它没做好，后面的每一步都会返工。</p>
+  </section>
+</main>
+</body>
+</html>

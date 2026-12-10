@@ -1,7 +1,7 @@
 """
-全局配置：20 因子列表（按论文草稿 3.3 节表 3-1 定义）。
+20 个原始因子的代码、中文名称和 A–F 分组。
 
-顺序固定——工具计算、下游加权、MCTS 搜索全部按这个顺序读。
+原始因子向量按下方字典的顺序输出。MCTS 的搜索参数是六个组系数和偏置。
 """
 from __future__ import annotations
 
@@ -42,23 +42,49 @@ FACTOR_LABELS = {
     "REVG": "营收同比增速",  # F20，以小数表示
 }
 
-# list() 按字典里写下的顺序取出所有英文代码，供计算、输出和权重共用。
+# list() 按字典里写下的顺序取出所有英文代码，供原始因子计算和输出共用。
 FACTOR_NAMES = list(FACTOR_LABELS)
 
+FACTOR_GROUPS = {
+    "A": ("MOM20", "MOM60", "MOM120", "REV5"),
+    "B": ("VOL20", "VOL60", "DVOL20"),
+    "C": ("TURN20", "AMIHUD20", "SIZE"),
+    "D": ("INTRA20", "CORR20", "VR"),
+    "E": ("RSI14", "AMP20"),
+    "F": ("EP", "BP", "SP", "ROE", "REVG"),
+}
 
-# 默认权重：等权兜底。MCTS 搜不到 / 超时 / 失败时用。
+
+# 20 项原始因子的等权对照参数，保留既有配置名。
 DEFAULT_WEIGHTS: dict[str, float] = {name: 1.0 / len(FACTOR_NAMES) for name in FACTOR_NAMES}
 
 
-# 最新因子快照的日线抓取范围，单位是自然日。
-# MOM120 加完整的 40 个历史因子值至少需要 161 根有效日线，评分历史不足时需补齐。
+# 最新因子快照的日线抓取范围，单位是自然日。历史校准另行准备数据。
 LOOKBACK_CALENDAR_DAYS = 275
 
 
-#单因子权重核心计算公式
-#IC = Spearman(x,y)
-#其中x为因子值，y为未来收益率(五年约为1250个交易日的数据)
-#单股分数核心计算公式(以IC为权重)
-#score = ka*WA@A +kb* WB@B +kc*WC@C +kd * WD@D +ke * WE@E +kf*WF@F + bias*100
-#其中WA为A组因子权重，WA@A为A组因子权重与因子值的点积，其他组同理,单因子权重为各自五年数据计算出来的IC值，bias为偏置值，取值范围为[-1,1]，用于调节单股分数的高低，默认取0.0
-#蒙特卡洛树用于搜索最优的ka,kb,kc,kd,ke,kf,bias组合，搜索范围为[0,1]，搜索步长为待定
+# 单股评分口径见 docs/project-docs/03-个股评分与MCTS系数搜索.html。
+# P_t(x) 是同一只股票、同一指标在 t 日之前的历史百分位，等值计半。
+# Q_t(x) = 100 * P_t(x) - 50，下面用 Q 简写。
+#
+# A = sum(w_i * Q(x_i))。用因子原值和未来 5 日收益计算 Spearman IC。
+#     abs(IC_i) < 0.03 时置零，再用带符号的 IC 除以绝对值之和。
+#     四项权重都为零时，A = 0。
+# B = -50 * (1 - min(1, sigma_limit / max(VOL20, VOL60), down_limit / DVOL20))。
+# C = -50 * (1 - min(1, TURN20 / turn_floor, illiq_limit / AMIHUD20,
+#                    exp(SIZE) / cap_floor))。
+# D = 0.5 * s_intra * Q(INTRA20) + 0.5 * s_x * Q(X)。
+#     X = MA_10(CORR20 * Skew_20(最高价 - 最低价))。
+#     VR >= 1 和 VR < 1 分别使用两种状态下的 INTRA20 训练 IC 符号。
+#     s_x 取 X 的全训练段 IC 符号。
+# E = min(R, 0) + max(R, 0) * min(1, amp_limit / AMP20)，R = -Q(RSI14)。
+# F = (Q(ROE) + V - max(V, 0) * P_t(REVG)) / 2。
+#     V = (Q(EP) + Q(BP) + Q(SP)) / 3。
+#
+# 上限取训练段第 80 百分位，下限取第 20 百分位，确定后冻结。
+# sigma_limit 使用每日 max(VOL20, VOL60) 的训练序列。
+# 波动、非流动性或振幅明确为零时，对应的上限比取 1。
+# 当日缺失组的贡献记 0，缺失状态单独记录，其余系数按原值计算。
+# 原始分 = 100 * bias + kA * A + kB * B + kC * C + kD * D + kE * E + kF * F。
+# 买卖比较未舍入的原始分，展示分截到 0–100。
+# MCTS 只搜索上述六个非负组系数和偏置，共 7 个离散参数。

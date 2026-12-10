@@ -129,7 +129,7 @@ result = fetch_stock_factor_vector("600519.SH")
 print(result["data_date"])
 print(result["vector"]["MOM20"])
 print(result["metadata"])</code></pre>
-    <p><code>vector</code> 可以按因子名读取，<code>vector_values</code> 是对应的列表，两者使用 <code>FACTOR_NAMES</code> 的顺序。需要查看这些原始因子怎样合成决策信号，可继续读<a href="03-个股评分与MCTS系数搜索.html">个股评分说明</a>。</p>
+    <p><code>vector</code> 可以按因子名读取，<code>vector_values</code> 是对应的列表，两者使用 <code>FACTOR_NAMES</code> 的顺序。评分节点按 <code>config.FACTOR_GROUPS</code> 将原值分入 A–F，再用六个组系数和偏置合成总分。<a href="03-个股评分与MCTS系数搜索.html">查看评分公式</a></p>
   </section>
 </main>
 </body>

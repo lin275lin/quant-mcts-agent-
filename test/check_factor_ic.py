@@ -15,18 +15,10 @@ from scipy.stats import spearmanr
 # 直接运行 test 目录里的脚本时，把项目根目录加到 Python 的模块查找路径。
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from config import FACTOR_LABELS, FACTOR_NAMES, LOOKBACK_CALENDAR_DAYS
+from config import FACTOR_GROUPS, FACTOR_LABELS, FACTOR_NAMES, LOOKBACK_CALENDAR_DAYS
 from tools.fetch_stock_factors import _helpers, _sources, _symbols, login_baostock, logout_baostock
 
 
-GROUPS = {
-    "A": ("MOM20", "MOM60", "MOM120", "REV5"),
-    "B": ("VOL20", "VOL60", "DVOL20"),
-    "C": ("TURN20", "AMIHUD20", "SIZE"),
-    "D": ("INTRA20", "CORR20", "VR"),
-    "E": ("RSI14", "AMP20"),
-    "F": ("EP", "BP", "SP", "ROE", "REVG"),
-}
 SNAPSHOT_FACTORS = {"SIZE", "ROE", "REVG"}
 STANDARDIZATION_WINDOW = 40
 MIN_SAMPLES = 61
@@ -152,7 +144,7 @@ def _group_weights(ics: pd.Series, threshold: float) -> pd.Series:
     """过滤低于阈值的 IC，再在各组内按绝对值总和归一化。"""
     usable = ics.where(ics.abs() >= threshold, 0.0)
     weights = pd.Series(0.0, index=ics.index)
-    for names in GROUPS.values():
+    for names in FACTOR_GROUPS.values():
         group_ics = usable.loc[list(names)]
         total = group_ics.abs().sum()
         if total > 0:
@@ -161,11 +153,11 @@ def _group_weights(ics: pd.Series, threshold: float) -> pd.Series:
 
 
 def _print_results(results: pd.DataFrame, horizon: int, threshold: float) -> None:
-    """把相关度和用于评分的权重分开打印，便于核对弱信号和缺失。"""
+    """打印单因子相关度和诊断用的归一化权重。"""
     weights = _group_weights(results["ic"], threshold)
     print(f"\n未来 {horizon} 日收益")
     print("组  指标代码      Spearman IC    样本数      普通 p 值   组内权重  中文指标 / 诊断")
-    for group, names in GROUPS.items():
+    for group, names in FACTOR_GROUPS.items():
         for name in names:
             ic, pvalue, count, status = results.loc[name]
             display = f"{ic:+.4f}" if pd.notna(ic) else "NULL"

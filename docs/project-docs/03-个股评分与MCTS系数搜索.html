@@ -5,348 +5,427 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>个股评分 · 从 20 个因子到总分</title>
 <style>
-  :root { color-scheme: light; --paper: #f6f5ed; --white: #fffef9; --ink: #192c25; --muted: #4e6459; --line: #cfd9ce; --green: #195a41; --dark: #18392e; --lime: #e1edb9; --soft: #eaf2e7; --red: #9b3a22; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.7 "Microsoft YaHei", "PingFang SC", sans-serif; }
-  a { color: var(--green); text-underline-offset: .22em; }
-  :focus-visible { outline: 3px solid #276e52; outline-offset: 4px; }
-  .shell { max-width: 1120px; margin: auto; padding: 0 clamp(16px, 5vw, 48px); }
-  header { padding: 18px 0 34px; }
-  .navigation { display: flex; flex-wrap: wrap; gap: 9px 20px; font-size: 14px; margin-bottom: 30px; }
-  .hero { display: grid; grid-template-columns: 1.45fr 1fr; gap: 30px; align-items: stretch; }
-  h1, h2, h3, p { margin: 0; }
-  h1 { font-size: clamp(31px, 5.3vw, 56px); line-height: 1.16; letter-spacing: -.035em; }
-  h2 { font-size: clamp(20px, 3vw, 29px); line-height: 1.35; }
-  h3 { font-size: 19px; line-height: 1.45; }
-  p + p { margin-top: 9px; }
-  .hero p { margin-top: 15px; }
-  .hero-intro { align-self: center; }
-  .formula { display: block; padding: 12px 15px; border-left: 3px solid var(--green); border-radius: 3px 9px 9px 3px; background: var(--soft); margin-top: 14px; overflow-wrap: anywhere; }
-  code, output, td.numeric { font: inherit; font-variant-numeric: tabular-nums; }
-  .hero .formula { font-weight: 650; }
-  .scorecard { background: var(--dark); color: var(--white); border-radius: 18px; padding: 22px 25px; min-width: 0; }
-  .scorecard h2 { font-size: 17px; font-weight: 550; }
-  .scoreline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
-  #score { font-size: clamp(45px, 7vw, 74px); line-height: 1.22; font-weight: 650; letter-spacing: -.05em; }
-  #action { color: var(--lime); }
-  .meter { position: relative; height: 7px; border-radius: 8px; margin-top: 17px; background: #557061; }
-  #meter-fill { width: 59.15%; height: 100%; border-radius: inherit; background: var(--lime); transition: width .35s ease; }
-  .scale { display: flex; justify-content: space-between; margin-top: 4px; color: #d7e1d7; font-size: 13px; }
-  .scorecard .score-note { font-size: 13px; color: #e1ebe2; }
-  main { padding-bottom: 48px; }
-  main > section { margin-bottom: 30px; scroll-margin-top: 12px; }
-  .panel { padding: clamp(15px, 3vw, 26px); border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
-  .panel > h2 + p, article h3 + p { margin-top: 6px; }
-  .step-nav { display: flex; gap: 7px; flex-wrap: wrap; margin: 17px 0 13px; }
-  button { border: 1px solid #a6b7aa; padding: 7px 12px; min-height: 42px; border-radius: 8px; color: var(--ink); background: var(--white); font: inherit; cursor: pointer; }
-  button[aria-current="step"], #play[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
-  button:disabled { opacity: .45; cursor: auto; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 17px; }
-  .step-counter { margin-left: auto; color: var(--muted); font-size: 14px; }
-  .stage { min-height: 300px; }
-  .stage article { border-top: 1px solid var(--line); padding: 17px 0 10px; }
-  .stage article.enter { animation: appear .27s ease both; }
-  @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  .muted { color: var(--muted); }
-  .small { font-size: 14px; }
-  .note { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 10px; color: var(--muted); }
-  .result { margin-top: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .percentile { margin: 17px 0 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; min-height: 44px; }
-  .percentile span { display: grid; place-items: center; border-radius: 5px; background: var(--soft); font-size: 14px; }
-  .percentile .active { background: var(--green); color: white; font-weight: 650; }
-  .scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; margin: 9px 0 4px; text-align: left; font-size: 15px; }
-  td, th { padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  thead th { background: var(--soft); }
-  th { font-weight: 650; }
-  .numeric { text-align: right; white-space: nowrap; }
-  .control-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-  .control { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
-  .control label { display: block; font-weight: 650; }
-  .control input[type="range"] { width: 100%; }
-  input { accent-color: var(--green); }
-  .worksheet { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; margin-top: 13px; }
-  .bars { list-style: none; margin: 8px 0 0; padding: 0; }
-  .bars li { display: grid; grid-template-columns: 30px 1fr 62px; align-items: center; gap: 6px; min-height: 33px; }
-  .track { height: 11px; background: var(--soft); border-radius: 4px; position: relative; }
-  .track::after { content: ""; position: absolute; left: 50%; height: 100%; width: 1px; background: #93a499; }
-  .bar { position: absolute; left: 50%; width: var(--width, 0%); top: 0; height: 100%; background: var(--green); border-radius: 4px; transition: width .22s ease; }
-  .bar.negative { left: auto; right: 50%; background: var(--red); }
-  .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-  .overview { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 13px; }
-  .overview > div { padding: 12px 14px; background: var(--soft); border-radius: 9px; }
-  details { margin-top: 12px; }
-  summary { font-weight: 650; cursor: pointer; }
-  summary + p { margin-top: 8px; }
-  [hidden] { display: none !important; }
-  @media (max-width: 720px) { .hero, .worksheet, .overview { grid-template-columns: 1fr; gap: 12px; } .control-grid { grid-template-columns: 1fr; } header { padding-bottom: 22px; } .navigation { margin-bottom: 19px; } .stage { min-height: 0; } }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-  @media print { .navigation, #walk-controls, .control-grid { display: none !important; } .stage article[hidden] { display: block !important; } .panel { break-inside: avoid-page; } }
+  :root{
+    --paper:#f6f5ed; --white:#fffef9; --ink:#192c25; --muted:#4e6459;
+    --line:#cfd9ce; --green:#195a41; --dark:#18392e; --lime:#e1edb9; --soft:#eaf2e7;
+    --red:#9b3a22; --amber:#8a5300; --amberbg:#fdf6e6;
+    --a:#195a41; --b:#2f6b8f; --c:#6b5a8e; --d:#8a5300; --e:#7a4a52; --f:#4a6b2f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}
+  a{color:var(--green);text-underline-offset:.22em}
+  .shell{max-width:1060px;margin:auto;padding:0 clamp(16px,5vw,46px)}
+  header{padding:22px 0 30px}
+  .navigation{display:flex;flex-wrap:wrap;gap:9px 20px;font-size:14px;margin-bottom:26px}
+  h1,h2,h3,h4,p{margin:0}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.15;letter-spacing:-.03em}
+  h2{font-size:clamp(20px,2.8vw,27px);line-height:1.35;margin-bottom:4px}
+  h3{font-size:18px;line-height:1.45}
+  h4{font-size:15px;color:var(--muted);font-weight:600;margin-top:14px}
+  p+p{margin-top:9px}
+  .lead{font-size:17px;margin-top:14px;max-width:62ch}
+  .kicker{display:inline-block;font-size:12.5px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+
+  /* ---------- 顶部：公式 + 结果卡 ---------- */
+  .hero{display:grid;grid-template-columns:1.5fr 1fr;gap:28px;align-items:start}
+  .hero-formula{padding:14px 16px;border-left:4px solid var(--green);border-radius:3px 10px 10px 3px;background:var(--soft);margin-top:18px;font-weight:650;overflow-wrap:anywhere}
+  .scorecard{background:var(--dark);color:var(--white);border-radius:18px;padding:22px 24px}
+  .scorecard h2{font-size:16px;font-weight:550;color:#dfe9e1}
+  .scoreline{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:2px}
+  .scoreline .num{font-size:clamp(44px,7vw,70px);line-height:1.15;font-weight:650;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+  .scoreline .tag{background:var(--lime);color:var(--dark);border-radius:999px;padding:3px 11px;font-size:14px;font-weight:650}
+  .meter{position:relative;height:8px;border-radius:8px;margin-top:16px;background:#557061;overflow:hidden}
+  .meter i{display:block;height:100%;width:59.15%;background:var(--lime);border-radius:inherit}
+  .meter-marks{display:flex;justify-content:space-between;margin-top:5px;font-size:12.5px;color:#cfdcd2}
+  .scorecard .note{font-size:12.5px;color:#dbe6dc;margin-top:10px}
+
+  /* ---------- 通用面板 ---------- */
+  main{padding-bottom:56px}
+  section.panel{margin-bottom:26px;padding:clamp(16px,3vw,26px);border:1px solid var(--line);border-radius:16px;background:var(--white);scroll-margin-top:14px}
+  .panel > .sub{color:var(--muted);font-size:14.5px;margin-top:6px;max-width:70ch}
+
+  /* ---------- 表格 ---------- */
+  .scroll{overflow-x:auto;margin:14px 0 6px;border-radius:10px;border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--white)}
+  caption{caption-side:top;text-align:left;font-size:13px;color:var(--muted);padding:8px 12px}
+  th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  thead th{background:var(--soft);font-weight:650;font-size:13.5px;white-space:nowrap}
+  tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+  tbody tr:nth-child(even) td,tbody tr:nth-child(even) th{background:#fbfcf8}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.pos{color:var(--green);font-weight:600}
+  td.neg{color:var(--red);font-weight:600}
+  td.dim{color:#8a9a90}
+  tfoot td{background:var(--soft);font-weight:650}
+
+  /* ---------- 组卡 ---------- */
+  .gcard{border:1px solid var(--line);border-left-width:6px;border-radius:12px;padding:16px 18px;margin-top:16px;background:var(--white)}
+  .gcard.a{border-left-color:var(--a)} .gcard.b{border-left-color:var(--b)}
+  .gcard.c{border-left-color:var(--c)} .gcard.d{border-left-color:var(--d)}
+  .gcard.e{border-left-color:var(--e)} .gcard.f{border-left-color:var(--f)}
+  .ghead{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .ghead .name{font-size:18px;font-weight:650}
+  .ghead .gain{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+  .ghead .gain.pos{color:var(--green)}
+  .ghead .gain.neg{color:var(--red)}
+  .gcard p.desc{margin-top:6px;color:#2b4038;font-size:15px}
+  .formula{margin:11px 0;padding:11px 14px;background:var(--soft);border-radius:8px;border-left:3px solid var(--green);font-family:Consolas,"Courier New",monospace;font-size:14px;line-height:1.7;overflow-x:auto;white-space:pre-wrap}
+  .step{margin-top:10px;padding:10px 13px;background:#f7f9f4;border:1px dashed var(--line);border-radius:8px;font-size:14.5px;line-height:1.8}
+  .step b{font-variant-numeric:tabular-nums}
+  .note{margin-top:10px;font-size:13.5px;color:var(--muted);background:#f2f5ef;border-radius:8px;padding:9px 12px}
+  .note.warn{background:var(--amberbg);color:var(--amber)}
+  mark{background:#e8efdd;color:#1d3b2c;padding:0 3px;border-radius:3px;font-weight:650}
+
+  /* ---------- 条形图 ---------- */
+  .bars{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:9px}
+  .bars li{display:grid;grid-template-columns:74px 1fr 74px;align-items:center;gap:12px;font-size:14px}
+  .bars .track{height:15px;background:#eef2ea;border-radius:8px;overflow:hidden;position:relative}
+  .bars .track i{display:block;height:100%;border-radius:8px;background:var(--green)}
+  .bars .track i.neg{background:var(--red)}
+  .bars .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .bars .v.pos{color:var(--green)}
+  .bars .v.neg{color:var(--red)}
+
+  /* ---------- 树示意 ---------- */
+  .tree{margin:16px 0;padding:16px;background:#f7f9f4;border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+  .tree pre{margin:0;font-family:Consolas,monospace;font-size:13px;line-height:1.65;color:#2b4038}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--green)}
+  .legend span.red::before{background:var(--red)}
+
+  /* ---------- 小结条 ---------- */
+  .takeaway{margin-top:16px;padding:13px 16px;border-radius:10px;background:var(--soft);border-left:4px solid var(--green);font-size:15px}
+
+  @media (max-width:860px){
+    .hero{grid-template-columns:1fr}
+    .bars li{grid-template-columns:56px 1fr 64px}
+  }
+  @media print{
+    body{background:#fff;font-size:11pt}
+    .navigation{display:none}
+    section.panel,.gcard{break-inside:avoid;border-color:#bbb}
+    .scroll{overflow:visible}
+  }
 </style>
 </head>
 <body>
-<header class="shell">
+<div class="shell">
+<header>
   <nav class="navigation" aria-label="文档导航">
-    <a href="../index.html">文档索引</a><a href="02-因子定义与公式.html">原始因子怎么计算</a><a href="05-因子权重计算方案.html">IC、回测与反向传播</a>
+    <a href="../index.html">文档索引</a>
+    <a href="02-因子定义与公式.html">原始因子怎么算</a>
+    <a href="05-因子权重计算方案.html">IC、回测与反向传播</a>
   </nav>
+
   <div class="hero">
-    <div class="hero-intro">
-      <h1>一只股票，<br>怎样算出总分？</h1>
-      <p>20 个原始因子先算成 A–F 六组分，再把六份贡献加起来。用下面这只示例股票，把每一步走一遍。</p>
-      <div class="formula"><code>Score = 100 × bias + kA × A + kB × B + kC × C + kD × D + kE × E + kF × F</code></div>
+    <div>
+      <span class="kicker">个股评分 · 完整算例</span>
+      <h1>一只股票，<br>怎样从 20 个因子算出 100 分制的总分</h1>
+      <p class="lead">以 601868.SH 在 2026-11-24 这一天为例，把原始行情一路算到"买入区"的完整过程写下来：每个数字从哪来、怎么变、最后加进总分多少。</p>
+      <div class="hero-formula">Score = 100 × bias + k<sub>A</sub>·A + k<sub>B</sub>·B + k<sub>C</sub>·C + k<sub>D</sub>·D + k<sub>E</sub>·E + k<sub>F</sub>·F</div>
     </div>
-    <div class="scorecard">
-      <h2>示例股票 · 当日评分</h2>
-      <div class="scoreline" aria-live="polite"><output id="score">59.15</output><strong id="action">买入区</strong></div>
-      <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
-      <div class="scale" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
-      <p class="score-note">示例买入线 58 分，卖出线 45 分。展示分截在 0–100，交易分用未四舍五入的数值判断。</p>
-    </div>
+    <aside class="scorecard">
+      <h2>当日结果</h2>
+      <div class="scoreline"><span class="num">59.15</span><span class="tag">买入区</span></div>
+      <div class="meter" aria-hidden="true"><i></i></div>
+      <div class="meter-marks" aria-hidden="true"><span>0</span><span>45 卖出线</span><span>58 买入线</span><span>100</span></div>
+      <p class="note">买卖比较未舍入的原始总分，展示分截在 0–100。本章所有数值为示例，用于演示口径；实际由程序按同一公式计算。</p>
+    </aside>
   </div>
 </header>
-<main class="shell">
-  <section class="panel" id="walkthrough">
-    <h2>跟着一只股票算一遍</h2>
-    <p class="muted">此处的因子、权重和阈值是演示输入。</p>
-    <div id="walk-controls" hidden>
-      <nav class="step-nav" id="steps" aria-label="计算步骤">
-        <button type="button" data-step="0">查百分位</button><button type="button" data-step="1">A 动量</button>
-        <button type="button" data-step="2">B 波动</button><button type="button" data-step="3">C 流动性</button>
-        <button type="button" data-step="4">D 量价</button><button type="button" data-step="5">E 技术</button>
-        <button type="button" data-step="6">F 基本面</button><button type="button" data-step="7">总分</button>
-      </nav>
-      <div class="actions"><button type="button" id="play" aria-pressed="false">播放</button><button type="button" id="previous">上一步</button><button type="button" id="next">下一步</button><span class="step-counter" id="step-counter" aria-live="polite"></span></div>
-    </div>
-    <div class="stage">
-      <article id="percentile-lookup" data-scene>
-        <h3>今天的 MOM20，在过去排第几？</h3>
-        <p>假设此前有 100 个有效的 MOM20 观测，20 个小于今天的值。今天处在第 20 百分位，换成分数就是 <strong>−30</strong>。</p>
-        <div class="percentile" aria-label="第 20 百分位对应负 30 分"><span class="active">20% · −30</span><span>40% · −10</span><span>60% · +10</span><span>80% · +30</span><span>100% · +50</span></div>
-        <div class="formula"><code>Pₜ(x) = (比 x 小的历史值个数 + 0.5 × 与 x 相等的个数) ÷ 历史观测总数<br>Qₜ(x) = 100 × Pₜ(x) − 50</code></div>
-        <p class="note">用评分日之前的有效观测查表。当天收盘评分完成后，才把这天的因子值加入历史表。百分位描述历史位置。</p>
-      </article>
-      <article id="group-a" data-scene>
-        <h3>A · 哪个动量窗口给分？</h3>
-        <p>训练段把每个因子原值与未来 5 日收益按日期配对，算一次 Spearman IC。绝对值小于 0.03 的置零，再按保留下来的 IC 绝对值之和归一化，保留正负。</p>
-        <div class="scroll"><table>
-          <thead><tr><th scope="col">因子</th><th scope="col" class="numeric">示例 IC</th><th scope="col" class="numeric">组内权重</th><th scope="col" class="numeric">今日 Q</th><th scope="col" class="numeric">贡献</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">MOM20 · 20 日动量</th><td class="numeric">−0.10</td><td class="numeric">−0.50</td><td class="numeric">−30</td><td class="numeric">+15.00</td></tr>
-            <tr><th scope="row">MOM60 · 60 日动量</th><td class="numeric">−0.05</td><td class="numeric">−0.25</td><td class="numeric">+10</td><td class="numeric">−2.50</td></tr>
-            <tr><th scope="row">MOM120 · 120 日动量</th><td class="numeric">−0.02</td><td class="numeric">0</td><td class="numeric">−20</td><td class="numeric">0.00</td></tr>
-            <tr><th scope="row">REV5 · 5 日反转</th><td class="numeric">+0.05</td><td class="numeric">+0.25</td><td class="numeric">+40</td><td class="numeric">+10.00</td></tr>
-          </tbody>
-        </table></div>
-        <p class="result">A = 15 − 2.50 + 0 + 10 = +22.50 分</p>
-        <p class="note">组内权重全部为零时，A 得 0 分。示例里 MOM20 的因子分和权重都是负数，乘起来反而为正。</p>
-      </article>
-      <article id="group-b" data-scene>
-        <h3>B · 波动超限，扣多少？</h3>
-        <p>VOL20 是 20 日年化波动率，VOL60 是 60 日年化波动率。取两者较高的值，再与年化波动上限比较。DVOL20 对照单独的下行波动上限。</p>
-        <div class="formula"><code>B = −50 × [1 − min(1, σ* ÷ max(VOL20, VOL60), d* ÷ DVOL20)]</code></div>
-        <p class="result">示例：max(30%, 20%) = 30%。24% ÷ 30% 和 12% ÷ 15% 都等于 0.8，所以 B = −10.00 分。</p>
-        <p class="note">波动在预算内时，B 为 0。波动目标的思路来自组合仓位缩放；这里把它改写成个股扣分。</p>
-      </article>
-      <article id="group-c" data-scene>
-        <h3>C · 最难满足的交易条件，决定扣分</h3>
-        <p>检查三项：TURN20 的平均换手率够不够、AMIHUD20 的价格冲击是否太高、总市值是否达到门槛。SIZE 存的是对数，用 <code>exp(SIZE)</code> 还原为元。</p>
-        <div class="formula"><code>C = −50 × [1 − min(1, TURN20 ÷ T*, I* ÷ AMIHUD20, exp(SIZE) ÷ M*)]</code></div>
-        <p class="result">示例：换手 1.2% ÷ 1.5% = 0.8；非流动性 0.036 ÷ 0.040 = 0.9；市值 120 亿 ÷ 100 亿 = 1.2。最小的是 0.8，所以 C = −10.00 分。</p>
-        <p class="note">三项都在允许范围内，C 就为 0。交易条件好的股票连续多天不扣分是公式的正常结果。</p>
-      </article>
-      <article id="group-d" data-scene>
-        <h3>D · 日内走势一样，放量与缩量会得不同的分</h3>
-        <p>先算论文组合 X：每天把 CORR20 乘上过去 20 日最高价减最低价的偏度，再对这些乘积取 10 日均值。比如今天 0.40 × (−0.50) = −0.20；假设十天平均为 0.06，查到历史第 60 百分位，Q(X) 就是 +10。</p>
-        <div class="formula"><code>X = MA₁₀[CORR20 × Skew₂₀(最高价 − 最低价)]<br>D = 0.5 × s日内,状态 × Q(INTRA20) + 0.5 × sX × Q(X)</code></div>
-        <p>VR = 近 5 日均量 ÷ 近 20 日均量。VR ≥ 1 时用放量方向，其余用缩量方向。两种日内方向和 X 的方向都取训练期 IC 的符号。</p>
-        <p class="result" id="d-example">示例放量：0.5 × (+1) × 20 + 0.5 × (−1) × 10 = +5.00 分。</p>
-        <p class="note">在下方切到「缩量」会把日内这一项从 +10 改成 −10。X 的贡献保持 −5。</p>
-      </article>
-      <article id="group-e" data-scene>
-        <h3>E · RSI 给方向，振幅给正分打折</h3>
-        <p>把 RSI14 的 Q 分取反，得到短线反转分 R。AMP20 高于上限时，正分乘上「上限 ÷ 实际振幅」。</p>
-        <div class="formula"><code>R = −Q(RSI14)<br>E = min(R, 0) + max(R, 0) × min(1, A* ÷ AMP20)</code></div>
-        <p class="result">示例：RSI14 位于历史第 26 百分位，R = +24。振幅 6%，上限 4%，所以 E = 24 × 4 ÷ 6 = +16.00 分。</p>
-      </article>
-      <article id="group-f" data-scene>
-        <h3>F · 先算估值，再加盈利质量</h3>
-        <p>盈利收益率 EP、账面市值比 BP 和营收市值比 SP 的 Q 分先平均。ROE 衡量盈利质量，REVG 的历史百分位用来折扣正的估值分。</p>
-        <div class="formula"><code>V = [Q(EP) + Q(BP) + Q(SP)] ÷ 3<br>F = [Q(ROE) + V − max(V, 0) × Pₜ(REVG)] ÷ 2</code></div>
-        <p class="result" id="f-example">示例：V = (20 + 30 + 10) ÷ 3 = 20，Q(ROE) = 24，Pₜ(REVG) = 55%，所以 F = (24 + 20 − 11) ÷ 2 = +16.50 分。</p>
-        <p class="note">把下方的 ROE 缺失打开，F 会标记缺数据，该组贡献记 0。</p>
-      </article>
-      <article data-scene>
-        <h3>把六份贡献加到偏置上</h3>
-        <p class="result" id="total-example">50.00 + 6.75 − 2.00 − 1.00 + 0.50 + 1.60 + 3.30 = 59.15 分</p>
-        <p class="note">这里的分数用于比较买卖线。例子设为 58 分及以上进入买入区，45 分及以下进入卖出区，中间保持原仓位。</p>
-        <p><a href="#total">查看可操作的分数明细</a></p>
-      </article>
-    </div>
-  </section>
 
-  <section class="panel" id="total">
-    <h2>动手改一个条件，看看总分往哪走</h2>
-    <div class="control-grid" id="scenario" hidden>
-      <div class="control"><label><input type="checkbox" id="low-volume"> 切换到缩量状态</label><span class="small muted" id="volume-label">VR = 1.20，放量</span></div>
-      <div class="control"><label><input type="checkbox" id="missing-roe"> 模拟 ROE 缺失</label><span class="small muted">当日 F 的贡献记 0</span></div>
-      <div class="control"><label for="bias">偏置 bias <output id="bias-value" for="bias">0.50</output></label><input id="bias" type="range" min="0.40" max="0.60" step="0.05" value="0.50"></div>
-    </div>
-    <div class="worksheet">
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">组</th><th scope="col" class="numeric">组分</th><th scope="col" class="numeric">k</th><th scope="col" class="numeric">进总分</th></tr></thead>
-        <tbody>
-          <tr data-group="A"><th scope="row">A 动量</th><td class="numeric" data-points>+22.50</td><td class="numeric">0.30</td><td class="numeric" data-contribution>+6.75</td></tr>
-          <tr data-group="B"><th scope="row">B 波动</th><td class="numeric" data-points>−10.00</td><td class="numeric">0.20</td><td class="numeric" data-contribution>−2.00</td></tr>
-          <tr data-group="C"><th scope="row">C 流动性</th><td class="numeric" data-points>−10.00</td><td class="numeric">0.10</td><td class="numeric" data-contribution>−1.00</td></tr>
-          <tr data-group="D"><th scope="row">D 量价</th><td class="numeric" data-points>+5.00</td><td class="numeric">0.10</td><td class="numeric" data-contribution>+0.50</td></tr>
-          <tr data-group="E"><th scope="row">E 技术</th><td class="numeric" data-points>+16.00</td><td class="numeric">0.10</td><td class="numeric" data-contribution>+1.60</td></tr>
-          <tr data-group="F"><th scope="row">F 基本面</th><td class="numeric" data-points>+16.50</td><td class="numeric">0.20</td><td class="numeric" data-contribution>+3.30</td></tr>
-        </tbody>
-      </table></div>
-      <ul class="bars" aria-hidden="true">
-        <li data-bar="A"><span>A</span><span class="track"><span class="bar" style="--width:42.1875%"></span></span><span class="bar-value">+6.75</span></li>
-        <li data-bar="B"><span>B</span><span class="track"><span class="bar negative" style="--width:12.5%"></span></span><span class="bar-value">−2.00</span></li>
-        <li data-bar="C"><span>C</span><span class="track"><span class="bar negative" style="--width:6.25%"></span></span><span class="bar-value">−1.00</span></li>
-        <li data-bar="D"><span>D</span><span class="track"><span class="bar" style="--width:3.125%"></span></span><span class="bar-value">+0.50</span></li>
-        <li data-bar="E"><span>E</span><span class="track"><span class="bar" style="--width:10%"></span></span><span class="bar-value">+1.60</span></li>
-        <li data-bar="F"><span>F</span><span class="track"><span class="bar" style="--width:20.625%"></span></span><span class="bar-value">+3.30</span></li>
-      </ul>
-    </div>
-    <p class="result" id="worksheet-score" aria-live="polite">偏置 50.00 分 + 六组贡献 9.15 分 → 59.15 分 · 买入区</p>
-  </section>
+<main>
 
-  <section class="panel" id="direction-search">
-    <h2>哪些数提前定，哪些数交给树？</h2>
-    <div class="overview">
-      <div><h3>训练段</h3><p>确定 A 的 IC 权重和 D 的方向。波动、下行波动、非流动性和振幅取训练段第 80 百分位作上限；换手和总市值取第 20 百分位作下限。σ* 对每日的 max(VOL20, VOL60) 取分位。七参数搜索前冻结这些值。</p></div>
-      <div><h3>校准段</h3><p>MCTS 只搜 <code>kA、kB、kC、kD、kE、kF、bias</code>。六个 k 用非负档位。七项若各五档，有 5⁷ = 78,125 个档位组合。用同一套买卖规则和成本评价完整路径。</p></div>
-    </div>
-    <p class="note">实际评分时，缺失组当日贡献记 0，保留缺失标记，其余 k 照原值计算。清晰可用且为零的波动、非流动性或振幅对应本项不超限。财务按公告可用日对齐；总市值用当日股价和当时可知、已生效的股本口径。</p>
-  </section>
+<!-- ================= 1. 数据 ================= -->
+<section class="panel" id="data">
+  <h2>一、先看数据：这一天用到哪些数</h2>
+  <p class="sub">评分只需要三类数据：日频行情、估值与市值、财务指标。全部按"当天收盘时已经能看到"的口径取，避免用到未来信息。</p>
 
-  <section class="panel" id="backtest">
-    <h2>分数怎样进回测？</h2>
-    <p>在 t 日收盘评分。触及买入线、卖出线后，下一交易日开盘按相同撮合与仓位规则执行；处于中间区就保持原仓位。账户扣除成本后计算净值，再用校准期年化夏普评价候选。</p>
-    <p id="prediction" class="note">涨跌预测保留逻辑回归和单隐藏层反向传播方案。它们使用相同的历史因子、收益标签及时间划分，单独输出上涨概率。<a href="05-因子权重计算方案.html#backprop">查看反向传播实验</a></p>
-  </section>
-  <section class="panel" id="basis">
-    <h2>公式从哪里来？</h2>
-    <p>D 组的 X 直接使用《AlphaJungle》表 7 第 6 个组合算子。其他组按动量与反转、波动目标、流动性、RSI 与价差风险、估值和盈利质量这些经济含义设计。阈值、扣分曲线和合成方式属于项目设定。<a href="https://arxiv.org/html/2505.11122v3">《AlphaJungle》原文</a></p>
-    <p>项目已有的 601868.SH 记录是单因子历史诊断。完整模型与组内消融的实证依据在论文草稿中单列。<a href="../papers/第x章-(草稿)因子选取与定义.txt">论文草稿第 3.5–3.7 节</a></p>
-  </section>
+  <div class="scroll">
+    <table>
+      <caption>表 1　评分用到的数据项（以 601868.SH · 2026-11-24 为例）</caption>
+      <thead><tr><th>数据项</th><th>取自</th><th class="n">示例值</th><th>在评分里的用途</th></tr></thead>
+      <tbody>
+        <tr><td>收盘价 close</td><td>日线</td><td class="n">2.68 元</td><td>动量、反转、RSI 的分子</td></tr>
+        <tr><td>开盘价 open</td><td>日线</td><td class="n">2.66 元</td><td>日内收益、振幅的分母</td></tr>
+        <tr><td>最高 / 最低</td><td>日线</td><td class="n">2.71 / 2.64</td><td>振幅、价差偏度</td></tr>
+        <tr><td>成交量 volume</td><td>日线</td><td class="n">1.42 亿股</td><td>量比、量价相关</td></tr>
+        <tr><td>成交额 amount</td><td>日线</td><td class="n">3.79 亿元</td><td>Amihud 非流动性</td></tr>
+        <tr><td>换手率 turnover</td><td>日线</td><td class="n">1.20%</td><td>C 组交易条件</td></tr>
+        <tr><td>复权因子</td><td>日线附带</td><td class="n">1.0000</td><td>把历史价换算到同一口径</td></tr>
+        <tr><td>总市值</td><td>估值表</td><td class="n">120.0 亿元</td><td>C 组规模门槛</td></tr>
+        <tr><td>EP / BP / SP</td><td>估值表</td><td class="n">3.1% / 0.48 / 0.92</td><td>F 组估值</td></tr>
+        <tr><td>ROE / 营收增速</td><td>财务表（按公告日）</td><td class="n">18.4% / +15.2%</td><td>F 组盈利质量</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>样本区间与规模</h4>
+  <p>单股取近五年日频数据：<b>2021-11-24 至 2026-11-24，共 1215 个交易日</b>。每个交易日算一行 20 个因子，构成 <b>1215 × 20</b> 的因子面板。本文只展示最后一行（2026-11-24），但百分位是在整段历史上算的。</p>
+
+  <h4>从原始数据到 Q 分，四步</h4>
+  <div class="tree"><pre>原始行情（open/high/low/close/volume/amount/turnover）
+   │  按窗口滚动计算，只用当天及以前的数据
+   ▼
+20 个因子原值（MOM20 = 3.2%，VOL20 = 24.0%，……）
+   │  在"该日之前"的历史分布里定位
+   ▼
+历史百分位 P（0–1）：今天的值比过去多少比例的日子大
+   │  Q = 100 × P − 50，把百分位拉成 −50 ~ +50 的分数
+   ▼
+Q 分：50 分位 = 0 分，90 分位 = +40 分，10 分位 = −40 分</pre></div>
+
+  <div class="note"><b>为什么用"自身历史百分位"而不是横截面排名：</b>本系统判断的是"这一只股票现在贵不贵、强不强"，只需要和它自己的过去比；不同股票之间直接比原始值会被行业和市值差异带偏。</div>
+</section>
+
+<!-- ================= 2. 20 个因子 ================= -->
+<section class="panel" id="factors">
+  <h2>二、20 个因子这一天的取值</h2>
+  <p class="sub">先一次看全，再逐组拆开算。Q 分为空表示该因子不直接进总分（作为构造项或状态判别使用）。</p>
+
+  <div class="scroll">
+    <table>
+      <caption>表 2　20 个原始因子的当日取值与历史位置</caption>
+      <thead><tr><th>编号</th><th>因子</th><th>组</th><th class="n">当日原值</th><th class="n">历史百分位</th><th class="n">Q 分</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>F01</td><td>MOM20 · 20 日动量</td><td>A</td><td class="n">+3.2%</td><td class="n">20%</td><td class="n neg">−30</td><td>近 20 日涨得偏少</td></tr>
+        <tr><td>F02</td><td>MOM60 · 60 日动量</td><td>A</td><td class="n">+8.6%</td><td class="n">55%</td><td class="n pos">+10</td><td>中期略强</td></tr>
+        <tr><td>F03</td><td>MOM120 · 120 日动量</td><td>A</td><td class="n">+21.4%</td><td class="n">30%</td><td class="n neg">−20</td><td>长期涨幅偏低</td></tr>
+        <tr><td>F04</td><td>REV5 · 5 日反转</td><td>A</td><td class="n">−2.1%</td><td class="n">90%</td><td class="n pos">+40</td><td>短期跌得多，反转空间大</td></tr>
+        <tr><td>F05</td><td>VOL20 · 20 日年化波动</td><td>B</td><td class="n">24.0%</td><td class="n">70%</td><td class="n pos">+20</td><td>波动偏高</td></tr>
+        <tr><td>F06</td><td>VOL60 · 60 日年化波动</td><td>B</td><td class="n">20.0%</td><td class="n">60%</td><td class="n pos">+10</td><td>中期波动中等</td></tr>
+        <tr><td>F07</td><td>DVOL20 · 下行波动</td><td>B</td><td class="n">12.0%</td><td class="n">55%</td><td class="n pos">+5</td><td>下跌时的波动</td></tr>
+        <tr><td>F08</td><td>TURN20 · 20 日换手率</td><td>C</td><td class="n">1.20%</td><td class="n">62%</td><td class="n pos">+24</td><td>交易偏清淡</td></tr>
+        <tr><td>F09</td><td>AMIHUD20 · 非流动性</td><td>C</td><td class="n">0.036</td><td class="n">58%</td><td class="n pos">+16</td><td>冲击成本中等</td></tr>
+        <tr><td>F10</td><td>SIZE · 总市值对数</td><td>C</td><td class="n">ln(120亿)=25.51</td><td class="n">70%</td><td class="n pos">+20</td><td>大盘股</td></tr>
+        <tr><td>F11</td><td>INTRA20 · 日内收益</td><td>D</td><td class="n">+1.8%</td><td class="n">70%</td><td class="n pos">+20</td><td>收盘强于开盘</td></tr>
+        <tr><td>F12</td><td>CORR20 · 量价相关</td><td>D</td><td class="n">0.40</td><td class="n">—</td><td class="n dim">构造项</td><td>与价差偏度合成 X</td></tr>
+        <tr><td>F13</td><td>VR · 量比</td><td>D</td><td class="n">1.20</td><td class="n">—</td><td class="n dim">状态判别</td><td>≥1 视为放量</td></tr>
+        <tr><td>F14</td><td>RSI14 · 相对强弱</td><td>E</td><td class="n">40.8</td><td class="n">26%</td><td class="n neg">−24</td><td>偏弱，有反弹空间</td></tr>
+        <tr><td>F15</td><td>AMP20 · 平均振幅</td><td>E</td><td class="n">6.0%</td><td class="n">75%</td><td class="n pos">+25</td><td>振幅偏大，正分打折</td></tr>
+        <tr><td>F16</td><td>EP · 盈利收益率</td><td>F</td><td class="n">3.1%</td><td class="n">60%</td><td class="n pos">+20</td><td>估值中等偏低</td></tr>
+        <tr><td>F17</td><td>BP · 账面市值比</td><td>F</td><td class="n">0.48</td><td class="n">65%</td><td class="n pos">+30</td><td>便宜</td></tr>
+        <tr><td>F18</td><td>SP · 营收市值比</td><td>F</td><td class="n">0.92</td><td class="n">55%</td><td class="n pos">+10</td><td>中性</td></tr>
+        <tr><td>F19</td><td>ROE · 净资产收益率</td><td>F</td><td class="n">18.4%</td><td class="n">62%</td><td class="n pos">+24</td><td>盈利质量较好</td></tr>
+        <tr><td>F20</td><td>REVG · 营收增速</td><td>F</td><td class="n">+15.2%</td><td class="n">55%</td><td class="n dim">0.55</td><td>用于折扣正估值分</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note"><b>百分位怎么算：</b><code>P = (比当天值小的历史个数 + 0.5 × 相等的个数) ÷ 历史观测总数</code>。历史表只包含评分日之前的数据，当天算完才追加进去。</div>
+</section>
+
+<!-- ================= 3. 六组 ================= -->
+<section class="panel" id="groups">
+  <h2>三、六组分别怎么算</h2>
+  <p class="sub">每组内部先合成一个"组分"（可正可负），再由组系数 k 决定它对总分的影响。组的划分按经济含义：趋势、风险、交易条件、资金行为、情绪、估值质量。</p>
+
+  <!-- A -->
+  <article class="gcard a">
+    <div class="ghead"><span class="name">A · 动量与反转</span><span class="gain pos">+22.50</span></div>
+    <p class="desc">四个动量/反转因子按"训练期 IC"加权。IC 是因子值与未来 5 日收益的秩相关：为正说明因子越大越好，为负说明越小越好。</p>
+    <div class="formula">A = Σ wᵢ × Qᵢ ，  wᵢ = 筛后 ICᵢ ÷ Σ|筛后 IC|</div>
+    <div class="scroll"><table>
+      <thead><tr><th>因子</th><th class="n">训练期 IC</th><th class="n">是否保留</th><th class="n">组内权重 w</th><th class="n">今日 Q</th><th class="n">贡献</th></tr></thead>
+      <tbody>
+        <tr><td>MOM20</td><td class="n">−0.10</td><td class="n">保留</td><td class="n">−0.50</td><td class="n">−30</td><td class="n pos">+15.00</td></tr>
+        <tr><td>MOM60</td><td class="n">−0.05</td><td class="n">保留</td><td class="n">−0.25</td><td class="n">+10</td><td class="n neg">−2.50</td></tr>
+        <tr><td>MOM120</td><td class="n">−0.02</td><td class="n">剔除（|IC|&lt;0.03）</td><td class="n">0.00</td><td class="n">−20</td><td class="n">0.00</td></tr>
+        <tr><td>REV5</td><td class="n">+0.05</td><td class="n">保留</td><td class="n">+0.25</td><td class="n">+40</td><td class="n pos">+10.00</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="5">A 组分</td><td class="n">+22.50</td></tr></tfoot>
+    </table></div>
+    <div class="step">代入：<b>15.00 − 2.50 + 0 + 10.00 = 22.50</b>。MOM20 的 IC 为负（动量越大反而跌得多），组内权重也是负，负负得正，所以 Q=−30 反而贡献 +15。</div>
+    <div class="note">若四个 IC 全部低于 0.03，则 w 全为 0，A 记 0 分——表示这段历史里动量没有稳定信息，不应强行给分。</div>
+  </article>
+
+  <!-- B -->
+  <article class="gcard b">
+    <div class="ghead"><span class="name">B · 波动（只扣分，不加分）</span><span class="gain neg">−10.00</span></div>
+    <p class="desc">波动越大，持仓体验越差。这组不奖励低波动，只在波动超过上限时扣分，所以结果永远 ≤ 0。</p>
+    <div class="formula">B = −50 × [ 1 − min(1, σ* ÷ max(VOL20, VOL60), d* ÷ DVOL20) ]</div>
+    <div class="step">上限取训练段第 80 百分位：σ* = 30%，d* = 15%。<br>
+      ① max(24.0%, 20.0%) = <b>24.0%</b>，24.0 ÷ 30 = <b>0.800</b><br>
+      ② 12.0 ÷ 15 = <b>0.800</b><br>
+      ③ 取最小者 0.800 → B = −50 × (1 − 0.800) = <b>−10.00</b></div>
+    <div class="note">两个比值都不足 1，说明波动已接近上限但不是最差；若比值 ≥1，B 记 0，表示波动仍在预算内。</div>
+  </article>
+
+  <!-- C -->
+  <article class="gcard c">
+    <div class="ghead"><span class="name">C · 流动性与规模（只扣分）</span><span class="gain neg">−10.00</span></div>
+    <p class="desc">看三个交易条件：换手是否太冷、价格冲击是否太大、市值是否太小。三项里"最难满足"的那一项决定扣多少。</p>
+    <div class="formula">C = −50 × [ 1 − min(1, TURN20 ÷ T*, I* ÷ AMIHUD20, exp(SIZE) ÷ M*) ]</div>
+    <div class="step">门槛取训练段分位：T* = 1.5%（第 20 百分位），I* = 0.040，M* = 100 亿元。<br>
+      ① 换手 1.20 ÷ 1.5 = <b>0.800</b><br>
+      ② 非流动性 0.040 ÷ 0.036 = <b>1.111</b>（冲击比门槛小，不扣）<br>
+      ③ 市值 120 亿 ÷ 100 亿 = <b>1.200</b><br>
+      ④ 最小者 0.800 → C = −50 × (1 − 0.800) = <b>−10.00</b></div>
+    <div class="note">三项全部达标时 C = 0。冷门股连续多天不扣分，是公式的正常结果，不是漏算。</div>
+  </article>
+
+  <!-- D -->
+  <article class="gcard d">
+    <div class="ghead"><span class="name">D · 量价形态</span><span class="gain pos">+5.00</span></div>
+    <p class="desc">同样一根阳线，放量还是缩量，含义相反。这组用 VR 判断状态，再用状态对应的方向给日内收益打分；另加一个价量合成的 X 项。</p>
+    <div class="formula">X = MA₁₀[ CORR20 × Skew₂₀(最高 − 最低) ]
+D = 0.5 × s日内(状态) × Q(INTRA20) + 0.5 × sX × Q(X)</div>
+    <div class="step">今日 CORR20 = 0.40，价差偏度 = −0.50 → 乘积 −0.20；过去 10 日平均 = <b>0.06</b>，处于历史第 60 百分位 → <b>Q(X) = +10</b>。<br>
+      VR = 1.20 ≥ 1，属于<b>放量</b>状态；该状态下日内收益的 IC 符号为 <b>+1</b>；X 在全训练段的 IC 符号为 <b>−1</b>。<br>
+      D = 0.5 × (+1) × (+20) + 0.5 × (−1) × (+10) = <b>10.00 − 5.00 = +5.00</b></div>
+    <div class="note">若 VR 掉到 1 以下（缩量），日内项的方向会翻成 −1，D 变成 −10 − 5 = −15.00。同一个日内涨幅，放量和缩量相差 15 分，这就是为什么这组要判状态。</div>
+  </article>
+
+  <!-- E -->
+  <article class="gcard e">
+    <div class="ghead"><span class="name">E · 技术指标</span><span class="gain pos">+16.00</span></div>
+    <p class="desc">RSI 给方向（超卖看多），振幅给折扣（波动太大时，短线反弹的判断不可靠）。</p>
+    <div class="formula">R = −Q(RSI14)
+E = min(R, 0) + max(R, 0) × min(1, A* ÷ AMP20)</div>
+    <div class="step">RSI14 处于第 26 百分位 → Q = 100×0.26 − 50 = <b>−24</b> → R = <b>+24</b>（偏弱，看反弹）。<br>
+      振幅上限 A* = 4%，实际 AMP20 = 6% → 折扣 = 4 ÷ 6 = <b>0.667</b>。<br>
+      E = 0 + 24 × 0.667 = <b>+16.00</b></div>
+    <div class="note">R 为负（RSI 偏强）时，折扣不生效，负分原样进入——这组只对"看多"的判断打折，不打折看空。</div>
+  </article>
+
+  <!-- F -->
+  <article class="gcard f">
+    <div class="ghead"><span class="name">F · 估值与盈利质量</span><span class="gain pos">+16.50</span></div>
+    <p class="desc">三个估值因子先平均成 V，再加 ROE 衡量"便宜是不是有道理"，最后用营收增速折扣正分——高增长才配得上高估值。</p>
+    <div class="formula">V = [Q(EP) + Q(BP) + Q(SP)] ÷ 3
+F = [Q(ROE) + V − max(V, 0) × P(REVG)] ÷ 2</div>
+    <div class="step">V = (20 + 30 + 10) ÷ 3 = <b>20.00</b><br>
+      Q(ROE) = <b>+24</b>，营收增速处于第 <b>55%</b> 分位 → 折扣额 = max(20, 0) × 0.55 = <b>11.00</b><br>
+      F = (24 + 20 − 11) ÷ 2 = <b>+16.50</b></div>
+    <div class="note">若 ROE 当日缺失，F 整组记 0 并标记"缺数据"，不会用旧值顶替——缺失和"算出来是 0"必须能区分。</div>
+  </article>
+</section>
+
+<!-- ================= 4. 汇总 ================= -->
+<section class="panel" id="total">
+  <h2>四、六份贡献相加</h2>
+  <p class="sub">组系数 k 由搜索得到（下一节），这里取一组已校准的示例值：k = (0.30, 0.20, 0.10, 0.10, 0.10, 0.20)，bias = 0.50。</p>
+
+  <div class="scroll">
+    <table>
+      <caption>表 3　从组分到总分</caption>
+      <thead><tr><th>组</th><th class="n">组分</th><th class="n">组系数 k</th><th class="n">进总分 = 组分 × k</th></tr></thead>
+      <tbody>
+        <tr><td>A 动量与反转</td><td class="n">+22.50</td><td class="n">0.30</td><td class="n pos">+6.75</td></tr>
+        <tr><td>B 波动</td><td class="n">−10.00</td><td class="n">0.20</td><td class="n neg">−2.00</td></tr>
+        <tr><td>C 流动性与规模</td><td class="n">−10.00</td><td class="n">0.10</td><td class="n neg">−1.00</td></tr>
+        <tr><td>D 量价形态</td><td class="n">+5.00</td><td class="n">0.10</td><td class="n pos">+0.50</td></tr>
+        <tr><td>E 技术指标</td><td class="n">+16.00</td><td class="n">0.10</td><td class="n pos">+1.60</td></tr>
+        <tr><td>F 估值与质量</td><td class="n">+16.50</td><td class="n">0.20</td><td class="n pos">+3.30</td></tr>
+        <tr><td>偏置</td><td class="n">—</td><td class="n">bias 0.50</td><td class="n">+50.00</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">总分 = 50.00 + 6.75 − 2.00 − 1.00 + 0.50 + 1.60 + 3.30</td><td class="n">59.15</td></tr></tfoot>
+    </table>
+  </div>
+
+  <ul class="bars" aria-label="各组对总分的贡献">
+    <li><span>A 动量</span><span class="track"><i style="width:100%"></i></span><span class="v pos">+6.75</span></li>
+    <li><span>F 质量</span><span class="track"><i style="width:48.9%"></i></span><span class="v pos">+3.30</span></li>
+    <li><span>B 波动</span><span class="track"><i class="neg" style="width:29.6%"></i></span><span class="v neg">−2.00</span></li>
+    <li><span>E 技术</span><span class="track"><i style="width:23.7%"></i></span><span class="v pos">+1.60</span></li>
+    <li><span>C 流动</span><span class="track"><i class="neg" style="width:14.8%"></i></span><span class="v neg">−1.00</span></li>
+    <li><span>D 量价</span><span class="track"><i style="width:7.4%"></i></span><span class="v pos">+0.50</span></li>
+  </ul>
+
+  <div class="takeaway">
+    <b>59.15 分 → 买入区。</b>拆开看：动量组贡献最大（+6.75），估值质量次之（+3.30），波动和流动性各扣掉 2 分和 1 分。也就是说，这条买入信号主要来自"短期跌得够多 + 估值不贵"，而它同时是一个波动偏高、换手偏低的标的——这就是解释层要写出来的东西。
+  </div>
+</section>
+
+<!-- ================= 5. 搜索空间 ================= -->
+<section class="panel" id="search">
+  <h2>五、组系数 k 是怎么来的：七个参数的树搜索</h2>
+  <p class="sub">k 不是人定的。它在历史数据上用蒙特卡洛树搜索（MCTS）找，目标是"按这套 k 评分并交易，扣费后的年化夏普最高"。</p>
+
+  <h4>搜索什么</h4>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>参数</th><th>含义</th><th>取值范围</th><th>档数</th></tr></thead>
+      <tbody>
+        <tr><td>k<sub>A</sub> … k<sub>F</sub></td><td>六个组的系数</td><td>非负离散档位</td><td>各 5 档</td></tr>
+        <tr><td>bias</td><td>基准分（×100 后加到总分）</td><td>离散档位</td><td>5 档</td></tr>
+        <tr><td colspan="2">合计</td><td>5⁷</td><td><b>78,125 种组合</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>树长什么样</h4>
+  <div class="tree"><pre>                        根（未定任何参数）
+     ┌──────────┬──────────┼──────────┬──────────┐
+   kA=0     kA=0.25     kA=0.5     kA=0.75    kA=1.0      ← 第 1 层
+     │          │          │          │          │
+   kB=0 …    kB=0 …     kB=0 …     kB=0 …     kB=0 …      ← 第 2 层
+     …
+   bias 一档                                                    ← 第 7 层（叶子）
+     │
+     ▼
+  完整的 7 个参数 → 逐日评分 → 回测 → 年化夏普 → 回传给路径上每个节点</pre></div>
+
+  <h4>怎么选下一个分支</h4>
+  <div class="formula">UCB = Q/N + c × √( ln N父 / N )
+      Q/N  = 这个节点历史上平均多好（利用）
+      后一项 = 这个节点试得够不够少（探索）</div>
+  <p>每访问一个叶子就跑一次完整回测，把夏普累加到路径上的所有节点。访问次数少、平均分高的分支会被优先再试。默认预算 <b>1000 次评估</b>；1215 天 × 一次回测约 2–5 毫秒，1000 次约 3–5 秒。</p>
+
+  <div class="note"><b>为什么能验证：</b>78,125 种组合可以全部穷举（约 4 分钟），于是"搜索 1000 次找到的解，离真正最优差多少"这个问题有确定答案。多数同类工作搜的是公式空间（10¹³ 量级），无法做这个对照。</div>
+</section>
+
+<!-- ================= 6. 回测 ================= -->
+<section class="panel" id="backtest">
+  <h2>六、分数怎么变成交易和夏普</h2>
+  <p class="sub">评分是每天一个数，回测把它变成持仓和净值。</p>
+
+  <div class="tree"><pre>t 日收盘 → 算分
+   score ≥ 58  →  目标仓位 100%（若空仓则准备买入）
+   score ≤ 45  →  目标仓位 0%（若持仓则准备卖出）
+   45 &lt; score &lt; 58  →  保持原仓位
+
+t+1 日开盘 → 按目标仓位成交（扣单边 0.1% 成本）
+
+每日收盘 → 记净值 → 算年化收益、夏普、最大回撤</pre></div>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>评价指标</th><th>口径</th><th>为什么要看</th></tr></thead>
+      <tbody>
+        <tr><td>年化夏普</td><td>(日均收益 ÷ 日收益标准差) × √252</td><td>搜索用的目标：兼顾收益与波动</td></tr>
+        <tr><td>年化收益</td><td>净值末/初 的年化</td><td>直观，但不能单独看</td></tr>
+        <tr><td>最大回撤</td><td>净值从高点回落的最大幅度</td><td>决定"拿不拿得住"</td></tr>
+        <tr><td>换手率</td><td>年成交额 ÷ 平均市值</td><td>成本敏感性</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn"><b>时间口径是硬约束：</b>t 日的信号只能 t+1 日开盘执行；财务数据按公告日生效，不按报告期。任一处提前，回测数字就会虚高，且无法在实盘中复现。</div>
+</section>
+
+<!-- ================= 7. 口径 ================= -->
+<section class="panel" id="caveats">
+  <h2>七、几个容易出错的口径</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>情形</th><th>正确做法</th><th>做错会怎样</th></tr></thead>
+      <tbody>
+        <tr><td>当日因子缺失</td><td>该组贡献记 0，并保留"缺失"标记；其余组照常</td><td>用旧值填充 → 停牌期"假装有信号"</td></tr>
+        <tr><td>波动/非流动性为 0</td><td>对应比值记 1（不扣分）</td><td>除零 → 整个分数变 NaN</td></tr>
+        <tr><td>财务数据</td><td>按公告可用日沿用，直到下一期公布</td><td>按报告期对齐 → 用了几个月后才公布的数据</td></tr>
+        <tr><td>历史百分位</td><td>只用评分日之前的数据建表</td><td>把当天算进历史 → 百分位被自己拉平</td></tr>
+        <tr><td>组内权重（A 组）</td><td>训练段冻结，评分期不再改</td><td>每天用全样本重算 IC → 未来函数</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="takeaway">
+    这套评分的设计意图可以压成一句话：<b>把 20 个因子的原始值，各自放到它自己的历史里定位，再按经济含义分组、按搜索得到的系数加权</b>。分数本身不是目的，目的是让"为什么给这个建议"可以逐项拆开、逐项复算。
+  </div>
+</section>
+
 </main>
-<script>
-(() => {
-  // 动画在同一个页面逐步揭示组内公式。没有 JavaScript 时，算例仍可阅读。
-  const byId = (id) => document.getElementById(id);
-  const scenes = [...document.querySelectorAll('[data-scene]')];
-  const stepButtons = [...document.querySelectorAll('[data-step]')];
-  let currentStep = 0;
-  let timer = null;
-  const play = byId('play');
-
-  function pause() {
-    clearInterval(timer);
-    timer = null;
-    play.textContent = '播放';
-    play.setAttribute('aria-pressed', 'false');
-  }
-
-  function showStep(index, animate = true) {
-    currentStep = index;
-    scenes.forEach((scene, i) => {
-      scene.hidden = i !== index;
-      scene.classList.toggle('enter', animate && i === index);
-    });
-    stepButtons.forEach((button, i) => {
-      if (i === index) button.setAttribute('aria-current', 'step');
-      else button.removeAttribute('aria-current');
-    });
-    byId('previous').disabled = index === 0;
-    byId('next').disabled = index === scenes.length - 1;
-    byId('step-counter').textContent = `第 ${index + 1} / ${scenes.length} 步`;
-    if (index === scenes.length - 1) pause();
-  }
-
-  stepButtons.forEach((button, index) => button.addEventListener('click', () => {
-    pause();
-    showStep(index);
-  }));
-  byId('previous').addEventListener('click', () => { pause(); showStep(currentStep - 1); });
-  byId('next').addEventListener('click', () => { pause(); showStep(currentStep + 1); });
-  play.addEventListener('click', () => {
-    if (timer !== null) { pause(); return; }
-    if (currentStep === scenes.length - 1) showStep(0);
-    play.textContent = '暂停';
-    play.setAttribute('aria-pressed', 'true');
-    timer = setInterval(() => showStep(currentStep + 1), 4200);
-  });
-
-  // 交互只改三个演示输入。组分明细、条形图和总分由同一份结果更新。
-  const coefficients = { A: 0.30, B: 0.20, C: 0.10, D: 0.10, E: 0.10, F: 0.20 };
-  const aPoints = -0.50 * -30 - 0.25 * 10 + 0.25 * 40;
-  const bPoints = -50 * (1 - Math.min(1, 24 / Math.max(30, 20), 12 / 15));
-  const cPoints = -50 * (1 - Math.min(1, 1.2 / 1.5, 0.036 / 0.04, 120 / 100));
-  const ePoints = 24 * Math.min(1, 4 / 6);
-  const valuation = (20 + 30 + 10) / 3;
-  const fPoints = (24 + valuation - Math.max(valuation, 0) * 0.55) / 2;
-  const fmt = (number) => Math.abs(number).toFixed(2);
-  const signed = (number) => (number < 0 ? '−' : number > 0 ? '+' : '') + fmt(number);
-
-  function calculate() {
-    const lowVolume = byId('low-volume').checked;
-    const missingRoe = byId('missing-roe').checked;
-    const bias = Number(byId('bias').value);
-    const intradaySign = lowVolume ? -1 : 1;
-    const groupPoints = { A: aPoints, B: bPoints, C: cPoints,
-      D: 0.5 * intradaySign * 20 - 0.5 * 10, E: ePoints, F: missingRoe ? null : fPoints };
-    const contributions = [];
-
-    for (const [group, points] of Object.entries(groupPoints)) {
-      const contribution = (points ?? 0) * coefficients[group];
-      contributions.push(contribution);
-      const row = document.querySelector(`[data-group="${group}"]`);
-      const chart = document.querySelector(`[data-bar="${group}"]`);
-      row.querySelector('[data-points]').textContent = points === null ? '缺数据' : signed(points);
-      row.querySelector('[data-contribution]').textContent = signed(contribution);
-      const bar = chart.querySelector('.bar');
-      bar.style.setProperty('--width', `${Math.min(50, Math.abs(contribution) * 6.25)}%`);
-      bar.classList.toggle('negative', contribution < 0);
-      chart.querySelector('.bar-value').textContent = signed(contribution);
-    }
-
-    const sum = contributions.reduce((total, contribution) => total + contribution, 0);
-    const rawScore = 100 * bias + sum;
-    const displayScore = Math.max(0, Math.min(100, rawScore));
-    const action = rawScore >= 58 ? '买入区' : rawScore <= 45 ? '卖出区' : '保持原仓位';
-    byId('volume-label').textContent = lowVolume ? 'VR = 0.80，缩量' : 'VR = 1.20，放量';
-    byId('bias-value').value = bias.toFixed(2);
-    byId('score').value = fmt(displayScore);
-    byId('meter-fill').style.width = `${displayScore}%`;
-    byId('action').textContent = action;
-    byId('worksheet-score').textContent = `偏置 ${fmt(100 * bias)} 分 ${sum < 0 ? '−' : '+'} 六组贡献 ${fmt(sum)} 分 → ${fmt(displayScore)} 分 · ${action}`;
-    byId('total-example').textContent = `${fmt(100 * bias)} ${contributions.map((value) => `${value < 0 ? '−' : '+'} ${fmt(value)}`).join(' ')} = ${fmt(rawScore)} 分`;
-    byId('d-example').textContent = `示例${lowVolume ? '缩量' : '放量'}：0.5 × (${lowVolume ? '−1' : '+1'}) × 20 + 0.5 × (−1) × 10 = ${signed(groupPoints.D)} 分。`;
-    byId('f-example').textContent = missingRoe
-      ? '示例：ROE 缺失，F 组标记缺数据。进入总分的 F 组贡献是 0。'
-      : '示例：V = (20 + 30 + 10) ÷ 3 = 20，Q(ROE) = 24，Pₜ(REVG) = 55%，所以 F = (24 + 20 − 11) ÷ 2 = +16.50 分。';
-  }
-
-  ['low-volume', 'missing-roe', 'bias'].forEach((id) => byId(id).addEventListener('input', calculate));
-  byId('walk-controls').hidden = false;
-  byId('scenario').hidden = false;
-  function showLinkedScene() {
-    const index = scenes.findIndex((scene) => scene.id && `#${scene.id}` === location.hash);
-    if (index >= 0) {
-      pause();
-      showStep(index);
-    }
-  }
-  window.addEventListener('hashchange', showLinkedScene);
-  showStep(0, false);
-  showLinkedScene();
-  calculate();
-})();
-</script>
+</div>
 </body>
 </html>

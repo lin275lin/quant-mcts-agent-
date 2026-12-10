@@ -273,33 +273,33 @@
 
 <!-- ============================================================ -->
 <h2 id="s2">二、因子总表（20 个）</h2>
-<p>前 15 个为价量和规模类，后 5 个为基本面类。"先验方向"记录研究假设。当前组内角色和权重见个股评分方案。</p>
+<p>前 15 个为价量和规模类，后 5 个为基本面类。各项进入评分后的作用见右栏。</p>
 
 <table>
   <tr>
     <th style="width:52px">编号</th><th style="width:150px">因子</th><th style="width:74px">代码</th>
-    <th style="width:96px">分组</th><th style="width:210px">依赖字段</th><th style="width:64px">窗口</th><th style="width:74px">先验方向</th>
+    <th style="width:96px">分组</th><th style="width:210px">依赖字段</th><th style="width:64px">窗口</th><th style="width:110px">评分用途</th>
   </tr>
-  <tr><td>F01</td><td>20 日动量</td><td><code>MOM20</code></td><td>动量</td><td><var>C</var></td><td>20</td><td>正向</td></tr>
-  <tr><td>F02</td><td>60 日动量</td><td><code>MOM60</code></td><td>动量</td><td><var>C</var></td><td>60</td><td>正向</td></tr>
-  <tr><td>F03</td><td>120 日动量</td><td><code>MOM120</code></td><td>动量</td><td><var>C</var></td><td>120</td><td>正向</td></tr>
-  <tr><td>F04</td><td>5 日反转</td><td><code>REV5</code></td><td>动量</td><td><var>C</var></td><td>5</td><td>正向</td></tr>
-  <tr><td>F05</td><td>20 日波动率</td><td><code>VOL20</code></td><td>波动</td><td><var>C</var></td><td>20</td><td>负向</td></tr>
-  <tr><td>F06</td><td>60 日波动率</td><td><code>VOL60</code></td><td>波动</td><td><var>C</var></td><td>60</td><td>负向</td></tr>
-  <tr><td>F07</td><td>下行波动率</td><td><code>DVOL20</code></td><td>波动</td><td><var>C</var></td><td>20</td><td>负向</td></tr>
-  <tr><td>F08</td><td>换手率均值</td><td><code>TURN20</code></td><td>流动性</td><td><var>TO</var></td><td>20</td><td>负向</td></tr>
-  <tr><td>F09</td><td>Amihud 非流动性</td><td><code>AMIHUD20</code></td><td>流动性</td><td><var>C</var>、<var>A</var></td><td>20</td><td>正向</td></tr>
-  <tr><td>F10</td><td>总市值对数</td><td><code>SIZE</code></td><td>流动性与规模</td><td><var>MC</var></td><td>1</td><td>负向</td></tr>
-  <tr><td>F11</td><td>平均日内收益</td><td><code>INTRA20</code></td><td>量价形态</td><td><var>C</var>、<var>O</var></td><td>20</td><td>分状态</td></tr>
-  <tr><td>F12</td><td>量价相关性</td><td><code>CORR20</code></td><td>量价形态</td><td><var>C</var>、<var>V</var></td><td>20</td><td>负向</td></tr>
-  <tr><td>F13</td><td>量比</td><td><code>VR</code></td><td>量价形态</td><td><var>V</var></td><td>5 / 20</td><td>正向</td></tr>
-  <tr><td>F14</td><td>相对强弱指标</td><td><code>RSI14</code></td><td>技术</td><td><var>C</var></td><td>14</td><td>反向</td></tr>
-  <tr><td>F15</td><td>振幅均值</td><td><code>AMP20</code></td><td>技术</td><td><var>H</var>、<var>L</var>、<var>O</var></td><td>20</td><td>负向</td></tr>
-  <tr><td>F16</td><td>盈利收益率</td><td><code>EP</code></td><td>基本面</td><td><var>PE</var><sub>TTM</sub></td><td>1</td><td>正向</td></tr>
-  <tr><td>F17</td><td>账面市值比</td><td><code>BP</code></td><td>基本面</td><td><var>PB</var></td><td>1</td><td>正向</td></tr>
-  <tr><td>F18</td><td>营收市值比</td><td><code>SP</code></td><td>基本面</td><td><var>PS</var><sub>TTM</sub></td><td>1</td><td>正向</td></tr>
-  <tr><td>F19</td><td>净资产收益率</td><td><code>ROE</code></td><td>基本面</td><td>净利润、净资产</td><td>季</td><td>正向</td></tr>
-  <tr><td>F20</td><td>营收同比增速</td><td><code>REVG</code></td><td>基本面</td><td>营业收入</td><td>季</td><td>正向</td></tr>
+  <tr><td>F01</td><td>20 日动量</td><td><code>MOM20</code></td><td>动量</td><td><var>C</var></td><td>20</td><td>带符号 IC</td></tr>
+  <tr><td>F02</td><td>60 日动量</td><td><code>MOM60</code></td><td>动量</td><td><var>C</var></td><td>60</td><td>带符号 IC</td></tr>
+  <tr><td>F03</td><td>120 日动量</td><td><code>MOM120</code></td><td>动量</td><td><var>C</var></td><td>120</td><td>带符号 IC</td></tr>
+  <tr><td>F04</td><td>5 日反转</td><td><code>REV5</code></td><td>动量</td><td><var>C</var></td><td>5</td><td>带符号 IC</td></tr>
+  <tr><td>F05</td><td>20 日波动率</td><td><code>VOL20</code></td><td>波动</td><td><var>C</var></td><td>20</td><td>总波动上限</td></tr>
+  <tr><td>F06</td><td>60 日波动率</td><td><code>VOL60</code></td><td>波动</td><td><var>C</var></td><td>60</td><td>总波动上限</td></tr>
+  <tr><td>F07</td><td>下行波动率</td><td><code>DVOL20</code></td><td>波动</td><td><var>C</var></td><td>20</td><td>下行波动上限</td></tr>
+  <tr><td>F08</td><td>换手率均值</td><td><code>TURN20</code></td><td>流动性</td><td><var>TO</var></td><td>20</td><td>换手下限</td></tr>
+  <tr><td>F09</td><td>Amihud 非流动性</td><td><code>AMIHUD20</code></td><td>流动性</td><td><var>C</var>、<var>A</var></td><td>20</td><td>非流动性上限</td></tr>
+  <tr><td>F10</td><td>总市值对数</td><td><code>SIZE</code></td><td>流动性与规模</td><td><var>MC</var></td><td>1</td><td>总市值下限</td></tr>
+  <tr><td>F11</td><td>平均日内收益</td><td><code>INTRA20</code></td><td>量价形态</td><td><var>C</var>、<var>O</var></td><td>20</td><td>按量比选方向</td></tr>
+  <tr><td>F12</td><td>量价相关性</td><td><code>CORR20</code></td><td>量价形态</td><td><var>C</var>、<var>V</var></td><td>20</td><td>量价组合 X</td></tr>
+  <tr><td>F13</td><td>量比</td><td><code>VR</code></td><td>量价形态</td><td><var>V</var></td><td>5 / 20</td><td>划分量比状态</td></tr>
+  <tr><td>F14</td><td>相对强弱指标</td><td><code>RSI14</code></td><td>技术</td><td><var>C</var></td><td>14</td><td>反向百分位分</td></tr>
+  <tr><td>F15</td><td>振幅均值</td><td><code>AMP20</code></td><td>技术</td><td><var>H</var>、<var>L</var>、<var>O</var></td><td>20</td><td>折扣技术正分</td></tr>
+  <tr><td>F16</td><td>盈利收益率</td><td><code>EP</code></td><td>基本面</td><td><var>PE</var><sub>TTM</sub></td><td>1</td><td>估值分</td></tr>
+  <tr><td>F17</td><td>账面市值比</td><td><code>BP</code></td><td>基本面</td><td><var>PB</var></td><td>1</td><td>估值分</td></tr>
+  <tr><td>F18</td><td>营收市值比</td><td><code>SP</code></td><td>基本面</td><td><var>PS</var><sub>TTM</sub></td><td>1</td><td>估值分</td></tr>
+  <tr><td>F19</td><td>净资产收益率</td><td><code>ROE</code></td><td>基本面</td><td>净利润、净资产</td><td>季</td><td>盈利质量分</td></tr>
+  <tr><td>F20</td><td>营收同比增速</td><td><code>REVG</code></td><td>基本面</td><td>营业收入</td><td>季</td><td>折扣估值正分</td></tr>
 </table>
 
 <!-- ============================================================ -->
@@ -374,8 +374,8 @@
   <h3>F08　换手率均值<small>TURN20</small></h3>
   <p class="src"><b>公式来源：</b>通用流动性度量，参考论文均未使用换手率字段，故无文献标注</p>
   <div class="formula"><var>TURN</var><sub>20</sub> = <span class="frac"><span class="num">1</span><span class="den">20</span></span> Σ<sub>i=0</sub><sup>19</sup> <var>TO</var><sub>t−i</sub></div>
-  <p>成交活跃度；A 股高换手通常对应投机与后续低收益，先验为负向。</p>
-  <ul class="meta"><li><b>依赖</b>turnover_rate</li><li><b>先验方向</b>负向</li><li><b>缺失</b>停牌日不计入分母</li></ul>
+  <p>衡量成交活跃度。C 组在平均换手低于训练下限时扣分。</p>
+  <ul class="meta"><li><b>依赖</b>turnover_rate</li><li><b>评分用途</b>换手下限</li><li><b>缺失</b>停牌日不计入分母</li></ul>
 </article>
 
 <article class="factor">
@@ -383,7 +383,7 @@
   <p class="src"><b>公式来源：</b>非流动性指标原始定义见 [7]</p>
   <div class="formula"><var>AMIHUD</var><sub>20</sub> = <span class="frac"><span class="num">1</span><span class="den">20</span></span> Σ<sub>i=0</sub><sup>19</sup> <span class="frac"><span class="num">|<var>r</var><sub>t−i</sub>|</span><span class="den"><var>A</var><sub>t−i</sub></span></span> × 10<sup>8</sup></div>
   <p>单位成交额推动的价格变动幅度：值越大越不流动，隐含流动性溢价。</p>
-  <ul class="meta"><li><b>依赖</b>前复权 close、成交额</li><li><b>先验方向</b>正向</li><li><b>备注</b>×10⁸ 只为数值量级好看，不改变排序</li></ul>
+  <ul class="meta"><li><b>依赖</b>前复权 close、成交额</li><li><b>评分用途</b>非流动性上限</li><li><b>备注</b>×10⁸ 只为数值量级好看，不改变排序</li></ul>
 </article>
 
 <article class="factor">
@@ -416,7 +416,7 @@
   <p class="src"><b>公式来源：</b><code>Ma(volume, n)</code> 比值族属 [6] 所列量价类公式的常见形态</p>
   <div class="formula"><var>VR</var> = <span class="frac"><span class="num">Ma(<var>V</var><sub>t</sub>, 5)</span><span class="den">Ma(<var>V</var><sub>t</sub>, 20)</span></span></div>
   <p>近 5 日成交量相对 20 日均量的放大倍数，捕捉短期资金关注度。</p>
-  <ul class="meta"><li><b>依赖</b>成交量</li><li><b>先验方向</b>正向</li><li><b>缺失</b>分母为 0 则 NULL</li></ul>
+  <ul class="meta"><li><b>依赖</b>成交量</li><li><b>评分用途</b>以 VR = 1 划分日内方向</li><li><b>缺失</b>分母为 0 则 NULL</li></ul>
 </article>
 
 <h3>3.5 技术指标<span class="tag">F14–F15</span></h3>
@@ -434,7 +434,7 @@
   <p class="src"><b>公式来源：</b>通用定义（日内振幅），非参考论文特有，故无文献标注</p>
   <div class="formula"><var>AMP</var><sub>20</sub> = <span class="frac"><span class="num">1</span><span class="den">20</span></span> Σ<sub>i=0</sub><sup>19</sup> <span class="frac"><span class="num"><var>H</var><sub>t−i</sub> − <var>L</var><sub>t−i</sub></span><span class="den"><var>O</var><sub>t−i</sub></span></span></div>
   <p>日内高低幅度的相对值，刻画"日内博弈激烈程度"；与波动率不同，它不受隔夜跳空影响。</p>
-  <ul class="meta"><li><b>依赖</b>同口径 high、low、open</li><li><b>先验方向</b>负向</li><li><b>口径</b>同日价格使用同一复权口径</li></ul>
+  <ul class="meta"><li><b>依赖</b>同口径 high、low、open</li><li><b>评分用途</b>折扣 E 组的正分</li><li><b>口径</b>同日价格使用同一复权口径</li></ul>
 </article>
 
 <h3>3.6 基本面<span class="tag">F16–F20</span></h3>
@@ -477,8 +477,8 @@
   <h3>F20　营收同比增速<small>REVG</small></h3>
   <p class="src"><b>公式来源：</b>通用成长因子，参考论文均未使用财务字段，故无文献标注</p>
   <div class="formula"><var>REVG</var> = <span class="frac"><span class="num"><var>REV</var><sub>t</sub></span><span class="den"><var>REV</var><sub>t−4</sub></span></span> − 1</div>
-  <p>营业收入同比增长（t 与 t−4 为同一季度，跨一年），衡量成长性。</p>
-  <ul class="meta"><li><b>依赖</b>营业收入（季度）</li><li><b>先验方向</b>正向</li><li><b>缺失</b>缺 t−4 期数据则 NULL</li></ul>
+  <p>营业收入按同口径计算的同比增长。F 组用其历史百分位折扣估值正分。</p>
+  <ul class="meta"><li><b>依赖</b>营业收入（季度）</li><li><b>评分用途</b>估值正分折扣</li><li><b>缺失</b>缺 t−4 期数据则 NULL</li></ul>
 </article>
 
 <!-- ============================================================ -->

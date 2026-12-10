@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCTS 搜索树设计 · 个股评分项目</title>
+<style>
+  :root{
+    --paper:#f6f5ed; --white:#fffef9; --ink:#192c25; --muted:#4e6459;
+    --line:#cfd9ce; --green:#195a41; --dark:#18392e; --lime:#e1edb9; --soft:#eaf2e7;
+    --red:#9b3a22; --amber:#8a5300; --amberbg:#fdf6e6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}
+  a{color:var(--green);text-underline-offset:.22em}
+  .shell{max-width:1040px;margin:auto;padding:0 clamp(16px,5vw,46px)}
+  header{padding:22px 0 26px}
+  .navigation{display:flex;flex-wrap:wrap;gap:9px 20px;font-size:14px;margin-bottom:26px}
+  h1,h2,h3,h4,p{margin:0}
+  h1{font-size:clamp(30px,5vw,48px);line-height:1.15;letter-spacing:-.03em}
+  h2{font-size:clamp(20px,2.8vw,26px);line-height:1.35}
+  h3{font-size:17px;line-height:1.45;margin-top:16px}
+  h4{font-size:14px;color:var(--muted);font-weight:600;margin-top:14px;letter-spacing:.04em}
+  p+p{margin-top:9px}
+  .kicker{display:inline-block;font-size:12.5px;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
+  .lead{font-size:17px;margin-top:14px;max-width:64ch}
+
+  /* 顶部数字卡 */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
+  .stat{background:var(--dark);color:var(--white);border-radius:14px;padding:14px 16px}
+  .stat .k{font-size:12.5px;color:#c8d8cc}
+  .stat .v{font-size:26px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--lime)}
+  .stat .u{font-size:12px;color:#c8d8cc}
+
+  section.panel{margin-bottom:26px;padding:clamp(16px,3vw,26px);border:1px solid var(--line);border-radius:16px;background:var(--white);scroll-margin-top:14px}
+  .panel > .sub{color:var(--muted);font-size:14.5px;margin-top:6px;max-width:70ch}
+
+  .scroll{overflow-x:auto;margin:14px 0 6px;border-radius:10px;border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--white)}
+  caption{caption-side:top;text-align:left;font-size:13px;color:var(--muted);padding:8px 12px}
+  th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  thead th{background:var(--soft);font-weight:650;font-size:13.5px;white-space:nowrap}
+  tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+  tbody tr:nth-child(even) td,tbody tr:nth-child(even) th{background:#fbfcf8}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tfoot td{background:var(--soft);font-weight:650}
+  .hi{background:#eef3e6 !important;font-weight:650}
+
+  .formula{margin:12px 0;padding:11px 14px;background:var(--soft);border-radius:8px;border-left:3px solid var(--green);font-family:Consolas,"Courier New",monospace;font-size:14px;line-height:1.75;overflow-x:auto;white-space:pre-wrap}
+  .note{margin-top:12px;font-size:13.5px;color:var(--muted);background:#f2f5ef;border-radius:8px;padding:9px 12px}
+  .note.warn{background:var(--amberbg);color:var(--amber)}
+  pre.cpp{margin:12px 0;padding:13px 15px;background:#1d2f28;color:#e6efe6;border-radius:10px;overflow-x:auto;font-family:Consolas,monospace;font-size:13px;line-height:1.6}
+  pre.cpp .c{color:#93ad9a}
+  .tree{margin:14px 0;padding:16px;background:#f7f9f4;border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+  .tree pre{margin:0;font-family:Consolas,monospace;font-size:13px;line-height:1.6;color:#2b4038}
+
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:14px 0}
+  ol.steps li{position:relative;padding:11px 14px 11px 52px;border:1px solid var(--line);border-radius:10px;margin-bottom:9px;background:var(--white)}
+  ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:13px;top:11px;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:13px;font-weight:650;display:grid;place-items:center}
+  ol.steps b{font-variant-numeric:tabular-nums}
+
+  .takeaway{margin-top:16px;padding:13px 16px;border-radius:10px;background:var(--soft);border-left:4px solid var(--green);font-size:15px}
+
+  /* ---------- 完整树形演示 ---------- */
+  .demo-wrap{margin:14px 0}
+  .demo-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+  .demo-bar button{border:1px solid #a6b7aa;background:var(--white);color:var(--ink);padding:7px 14px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+  .demo-bar button:hover{border-color:var(--green);color:var(--green)}
+  .demo-bar button:disabled{opacity:.4;cursor:default}
+  .demo-bar .primary{background:var(--green);color:#fff;border-color:var(--green)}
+  .demo-bar .primary:hover{color:#fff;opacity:.92}
+  .demo-bar .phase{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto}
+  #demo{position:relative;height:540px;background:#f7f9f4;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #demo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #demo line{stroke:#c9d5cc;stroke-width:1.6;vector-effect:non-scaling-stroke;transition:stroke .25s,opacity .25s}
+  #demo line.hot{stroke:var(--green);stroke-width:2.6}
+  #demo line.dash{stroke-dasharray:6 5}
+  #demo line.flow{stroke-dasharray:8 6;animation:flow .7s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-28}}
+  .rlabel{position:absolute;left:4px;transform:translateY(-50%);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .node{position:absolute;transform:translate(-50%,-50%);width:92px;padding:5px 6px;background:var(--white);border:1.2px solid #c4d1c8;border-radius:9px;text-align:center;font-size:11.5px;line-height:1.35;transition:opacity .3s,border-color .25s,background .25s,box-shadow .25s}
+  .node .v{display:block;font-weight:650;font-size:12px;font-variant-numeric:tabular-nums}
+  .node .u{display:block;font-size:10.5px;color:var(--green);font-variant-numeric:tabular-nums;min-height:14px}
+  .node.dim{opacity:.18}
+  .node.lit{opacity:1;border-color:#8fb09c}
+  .node.cand{opacity:1;border-color:#8fb09c;background:#f4f8f2}
+  .node.pick{border-color:var(--green);background:#e8f0dd;box-shadow:0 0 0 3px rgba(25,90,65,.14)}
+  .node.ghost{opacity:1;border-style:dashed;border-color:#7fa08c;background:#fbfcf8}
+  .node.old{opacity:.55}
+  .node.pulse{animation:pulse 1.05s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(25,90,65,.10)}}
+  .demo-cap{margin-top:12px;padding:11px 14px;background:var(--soft);border-left:3px solid var(--green);border-radius:8px;font-size:14.5px;min-height:58px}
+  .demo-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .demo-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  @media (max-width:760px){
+    #demo{height:560px}
+    .node{width:70px;font-size:10.5px;padding:4px}
+    .node .v{font-size:11px}
+  }
+  @media (prefers-reduced-motion: reduce){ #demo line.flow{animation:none} .node.pulse{animation:none} }
+
+  @media (max-width:860px){ .stats{grid-template-columns:repeat(2,1fr)} }
+  @media print{ body{background:#fff;font-size:11pt} .navigation{display:none} .panel{break-inside:avoid} }
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <nav class="navigation" aria-label="相关文档">
+    <a href="../index.html">文档索引</a>
+    <a href="03-个股评分与MCTS系数搜索.html">六组评分公式</a>
+    <a href="06-历史因子面板接口.html">历史因子面板</a>
+  </nav>
+
+  <span class="kicker">MCTS · 搜索树设计</span>
+  <h1>七个参数，怎样在一棵树上被找出来</h1>
+  <p class="lead">从一张空参数表开始：每往下一层填一个参数，填满七个才跑一次回测。结果沿来路记回去，下次就知道哪条分支值得多试。下面把一次搜索的每一步、每一笔数都写出来。</p>
+
+  <div class="stats">
+    <div class="stat"><div class="k">完整组合</div><div class="v">78,125</div><div class="u">5⁷，可穷举</div></div>
+    <div class="stat"><div class="k">搜索轮数</div><div class="v">1,000</div><div class="u">默认预算</div></div>
+    <div class="stat"><div class="k">节点上限</div><div class="v">1,001</div><div class="u">根 + 每轮最多 1 个</div></div>
+    <div class="stat"><div class="k">耗时</div><div class="v">≈ 3 秒</div><div class="u">单机，不含取数</div></div>
+  </div>
+</header>
+
+<main>
+
+<!-- ================= 1 ================= -->
+<section class="panel" id="rollout">
+  <h2>一、一次完整的搜索轮：四步，每步都有数</h2>
+  <p class="sub">所有数字来自同一轮演示：根节点已访问 20 次，探索常数 c = 0.6。真实运行时这些值由程序累加，这里把它们摊开看。</p>
+
+  <h3>完整树形演示（7 层 × 5 档 = 35 个档位格）</h3>
+  <div class="demo-wrap">
+    <div class="demo-bar">
+      <button type="button" class="primary" data-next>开始演示</button>
+      <button type="button" data-back disabled>上一步</button>
+      <button type="button" data-play aria-pressed="false">自动播放</button>
+      <span class="phase" data-phase>0 / 5 · 起点</span>
+    </div>
+
+    <div id="demo" role="img" aria-label="MCTS 完整搜索树演示：七层参数，每层五档">
+      <svg viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true"><g data-edges></g></svg>
+      <div class="rlabel" style="top:18.5%">第 1 层 kA</div>
+      <div class="rlabel" style="top:30.7%">第 2 层 kB</div>
+      <div class="rlabel" style="top:42.9%">第 3 层 kC</div>
+      <div class="rlabel" style="top:55.2%">第 4 层 kD</div>
+      <div class="rlabel" style="top:67.4%">第 5 层 kE</div>
+      <div class="rlabel" style="top:79.6%">第 6 层 kF</div>
+      <div class="rlabel" style="top:91.9%">第 7 层 bias</div>
+    </div>
+
+    <p class="demo-cap" data-caption aria-live="polite">整棵树有 7 层，每层 5 个档位。根节点下面是第 1 层（kA 的五种取法），一路到第 7 层（bias）；走满七层才是 78,125 个叶子中的一个。</p>
+    <div class="demo-legend">
+      <span><i style="background:#fff;border:1.2px solid #c4d1c8"></i>未到达的档位</span>
+      <span><i style="background:#f4f8f2;border:1.2px solid #8fb09c"></i>当前可选的档位</span>
+      <span><i style="background:#e8f0dd;border:1.2px solid #195a41"></i>本轮选中的档位</span>
+      <span><i style="background:#fbfcf8;border:1.2px dashed #7fa08c"></i>随机补齐（不是树节点）</span>
+    </div>
+    <noscript><p class="note">未启用脚本时动画不显示，下面的四步文字说明与动画内容一致。</p></noscript>
+  </div>
+
+  <ol class="steps">
+    <li>
+      <b>选择。</b>根节点已累计 20 轮，五个档位各算一次 UCT：<br>
+      kA=0（3 次 / 0.20）→ <b>0.80</b>　　kA=.10（6 次 / 0.55）→ <b>0.97</b>　　kA=.20（4 次 / 0.52）→ <b>1.04</b><br>
+      <b>kA=.30（2 次 / 0.48）→ 1.21</b>　　　kA=.40（5 次 / 0.35）→ <b>0.81</b><br>
+      最高的 1.21 来自只试过 2 次的那一支——平均分不是最好，但探索项把它顶了上来。
+    </li>
+    <li>
+      <b>扩展。</b>kA=.30 这个节点还没有孩子，为它展开第 2 层的五个档位（kB 的五种取法）。树里已建节点 6 → <b>11</b>。
+    </li>
+    <li>
+      <b>模拟。</b>还没定的 kC～bias 随机补齐成一组完整参数：<br>
+      <b>.30 / .20 / .10 / .05 / .10 / .20 / .50</b> → 回测得年化夏普 <b>4.00</b> → 奖励 4.00 ÷ (1+4.00) = <b>0.80</b>。<br>
+      补齐的这五个档位只存在于本轮，不是树节点。
+    </li>
+    <li>
+      <b>回传。</b>0.80 沿走过的三个树节点往回记：<br>
+      kB=.20（新节点）：0 次 → <b>1 次</b>，均值 <b>0.80</b><br>
+      kA=.30：2 次 → <b>3 次</b>，均值 (2 × 0.48 + 0.80) ÷ 3 = <b>0.59</b><br>
+      根节点：20 次 → <b>21 次</b>
+    </li>
+  </ol>
+
+  <div class="note">这一轮只用了 1 次回测，却更新了 3 个节点。1000 轮下来，根节点必然正好访问 1000 次——这是校验树是否写对的第一条硬指标。</div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section class="panel" id="uct">
+  <h2>二、UCT：怎么决定下一个走哪条</h2>
+  <div class="formula">UCT = Q / N + c × √( ln N父 / N )</div>
+  <p>第一项是"这条分支过去平均多好"（利用），第二项是"这条分支试得够不够少"（探索）。c 越大越爱探索，越小越爱守成；首版取 <b>c = 0.6</b>。</p>
+
+  <div class="scroll">
+    <table>
+      <caption>表 1　第 1 层五个档位各算一次 UCT（根节点访问 20 次，c = 0.6）</caption>
+      <thead><tr><th>档位</th><th class="n">访问 N</th><th class="n">平均奖励 Q/N</th><th class="n">探索项</th><th class="n">UCT</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>kA = 0.00</td><td class="n">3</td><td class="n">0.20</td><td class="n">0.60</td><td class="n">0.80</td><td>平均最差</td></tr>
+        <tr><td>kA = 0.10</td><td class="n">6</td><td class="n">0.55</td><td class="n">0.42</td><td class="n">0.97</td><td>平均最好，但试得多</td></tr>
+        <tr><td>kA = 0.20</td><td class="n">4</td><td class="n">0.52</td><td class="n">0.52</td><td class="n">1.04</td><td>均衡</td></tr>
+        <tr class="hi"><td>kA = 0.30</td><td class="n">2</td><td class="n">0.48</td><td class="n">0.73</td><td class="n">1.21</td><td>本轮选中（试得少）</td></tr>
+        <tr><td>kA = 0.40</td><td class="n">5</td><td class="n">0.35</td><td class="n">0.46</td><td class="n">0.81</td><td>偏弱</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="5">访问数合计 = 根节点 20</td><td>校验用</td></tr></tfoot>
+    </table>
+  </div>
+
+  <div class="note"><b>两条实现细节：</b>① 访问数为 0 的孩子直接优先，避免除以零；② UCT 相同时选档位下标小的那个，保证同一随机种子下结果确定。</div>
+</section>
+
+<!-- ================= 3 ================= -->
+<section class="panel" id="layers">
+  <h2>三、树的七层各放什么</h2>
+  <p class="sub">根是空的；第 1 层选 kA，第 2 层选 kB……第 7 层选 bias。深度 d 的节点，表示"前 d 个参数已定"。</p>
+
+  <div class="scroll">
+    <table>
+      <caption>表 2　七个参数与示例档位</caption>
+      <thead><tr><th class="n">层</th><th>参数</th><th>含义</th><th>示例档位</th><th class="n">档数</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>k<sub>A</sub></td><td>动量与反转组系数</td><td>0 / 0.10 / 0.20 / 0.30 / 0.40</td><td class="n">5</td></tr>
+        <tr><td class="n">2</td><td>k<sub>B</sub></td><td>波动组系数</td><td>0 / 0.10 / 0.20 / 0.30 / 0.40</td><td class="n">5</td></tr>
+        <tr><td class="n">3</td><td>k<sub>C</sub></td><td>流动性与规模组系数</td><td>0 / 0.05 / 0.10 / 0.15 / 0.20</td><td class="n">5</td></tr>
+        <tr><td class="n">4</td><td>k<sub>D</sub></td><td>量价形态组系数</td><td>0 / 0.05 / 0.10 / 0.15 / 0.20</td><td class="n">5</td></tr>
+        <tr><td class="n">5</td><td>k<sub>E</sub></td><td>技术指标组系数</td><td>0 / 0.05 / 0.10 / 0.15 / 0.20</td><td class="n">5</td></tr>
+        <tr><td class="n">6</td><td>k<sub>F</sub></td><td>估值与质量组系数</td><td>0 / 0.10 / 0.20 / 0.30 / 0.40</td><td class="n">5</td></tr>
+        <tr><td class="n">7</td><td>bias</td><td>基准分（×100 后加到总分）</td><td>0.40 / 0.45 / 0.50 / 0.55 / 0.60</td><td class="n">5</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="4">叶子总数 5 × 5 × 5 × 5 × 5 × 5 × 5</td><td class="n">78,125</td></tr></tfoot>
+    </table>
+  </div>
+
+  <div class="tree"><pre>                            根（深度 0）
+        ┌────────┬────────┬────────┼────────┬────────┐
+      kA=0    kA=.10   kA=.20   kA=.30   kA=.40            ← 深度 1
+        │        │        │        │        │
+      kB=0…    kB=0…   kB=0…    kB=0…    kB=0…             ← 深度 2
+        ⋮
+      bias 五档                                             ← 深度 7 = 叶子
+        │
+        ▼
+   完整 7 参数 → 逐日评分 → 回测 → 年化夏普 → 映射为奖励 → 回传</pre></div>
+
+  <div class="note">kA 到 kF 的档位由 <code>SearchSpace</code> 提供，允许每项 1～5 个互异值。六个 k 取非负值——扣分方向由组分本身体现，不需要负系数。</div>
+</section>
+
+<!-- ================= 4 ================= -->
+<section class="panel" id="structure">
+  <h2>四、C++ 里要手写哪些结构</h2>
+  <p class="sub">用连续数组存节点：父存子用下标往下走，子存父用下标往回走。每层最多五档，扫五个格子就能找到空位或选出下一条边。</p>
+
+<pre class="cpp"><span class="c">// 七个参数，每层最多五档</span>
+constexpr int kParamCount = 7;
+constexpr int kMaxLevels  = 5;
+constexpr int kRollouts   = 1'000;
+
+<span class="c">// 第 0 行给 kA，第 6 行给 bias；有效档位数可以小于 5</span>
+struct SearchSpace {
+    double levels[kParamCount][kMaxLevels]{};
+    int    count [kParamCount]{};
+};
+
+struct Node {
+    int    parent    = -1;                          <span class="c">// 父节点下标，根为 -1</span>
+    int    child[kMaxLevels]{-1,-1,-1,-1,-1};       <span class="c">// 下一参数选第 i 档的孩子</span>
+    int    depth     = 0;                           <span class="c">// 已定几个参数</span>
+    int    choice    = -1;                          <span class="c">// 从父节点过来选的档位下标</span>
+    int    visits    = 0;                           <span class="c">// 经过这里的轮数</span>
+    double rewardSum = 0.0;                         <span class="c">// 经过这里的奖励总和</span>
+};
+
+struct NodePool {
+    Node nodes[kRollouts + 1]{};                    <span class="c">// 根 + 每轮最多新建 1 个</span>
+    int  used = 1;                                  <span class="c">// 下一个可领取的下标</span>
+};
+
+struct Candidate { int tier[kParamCount]{}; };      <span class="c">// 七个参数各自的档位下标</span>
+
+enum class EvalStatus { Unseen, Valid, Invalid };
+struct EvalResult { EvalStatus status = EvalStatus::Unseen; double sharpe = 0.0; };</pre>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>结构</th><th>什么时候用</th></tr></thead>
+      <tbody>
+        <tr><td><code>NodePool</code></td><td>存整棵树。初始化根后从下标 1 分配；扩展前检查容量；回传沿 <code>parent</code> 一路往上。</td></tr>
+        <tr><td><code>Candidate</code></td><td>每轮临时用。沿父节点还原已选档位，再从各参数档位表均匀随机补齐其余位置。</td></tr>
+        <tr><td>一维回测缓存</td><td>每种完整参数有一个整数编号，用它查以前是否跑过（见下一节）。大数组放堆上，避免占满函数栈。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section class="panel" id="cache">
+  <h2>五、缓存编号：把七个档位压成一个整数</h2>
+  <p class="sub">搜索会重复走到同一组参数，不缓存就白算。七层各 5 档，总共 78,125 个位置，用一维数组正好装下。</p>
+
+  <div class="formula">id = 0
+for d in 0..6:  id = id × count[d] + tier[d]</div>
+
+  <div class="scroll">
+    <table>
+      <caption>表 3　一个具体编号的计算（档位 [1, 0, 3, 2, 0, 4, 1]，各层都是 5 档）</caption>
+      <thead><tr><th class="n">层</th><th>参数</th><th class="n">档位下标</th><th class="n">乘加后的 id</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>k<sub>A</sub></td><td class="n">1</td><td class="n">1</td></tr>
+        <tr><td class="n">2</td><td>k<sub>B</sub></td><td class="n">0</td><td class="n">1 × 5 + 0 = 5</td></tr>
+        <tr><td class="n">3</td><td>k<sub>C</sub></td><td class="n">3</td><td class="n">5 × 5 + 3 = 28</td></tr>
+        <tr><td class="n">4</td><td>k<sub>D</sub></td><td class="n">2</td><td class="n">28 × 5 + 2 = 142</td></tr>
+        <tr><td class="n">5</td><td>k<sub>E</sub></td><td class="n">0</td><td class="n">142 × 5 + 0 = 710</td></tr>
+        <tr><td class="n">6</td><td>k<sub>F</sub></td><td class="n">4</td><td class="n">710 × 5 + 4 = 3,554</td></tr>
+        <tr><td class="n">7</td><td>bias</td><td class="n">1</td><td class="n">3,554 × 5 + 1 = 17,771</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">编号 17,771，落在 0 ~ 78,124 之内</td><td class="n">唯一</td></tr></tfoot>
+    </table>
+  </div>
+
+  <div class="note">缓存键只在这种"档位组合"上取值，不含数据版本——换数据就整表重建，因为同一组参数在新数据上的夏普已经变了。</div>
+</section>
+
+<!-- ================= 6 ================= -->
+<section class="panel" id="budget">
+  <h2>六、1000 轮能覆盖多少</h2>
+  <p class="sub">这是"为什么用 MCTS 而不用穷举"的答案：穷举 78,125 次要 4.5 分钟，MCTS 用 1/78 的预算去逼近。</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>指标</th><th class="n">数值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>完整组合总数</td><td class="n">78,125</td><td>5⁷</td></tr>
+        <tr><td>搜索轮数</td><td class="n">1,000</td><td>默认预算，可配</td></tr>
+        <tr><td>覆盖率</td><td class="n">1.28%</td><td>1,000 ÷ 78,125</td></tr>
+        <tr><td>其中缓存命中</td><td class="n">约 137</td><td>示例值；重复走到的参数组合</td></tr>
+        <tr><td>实际回测次数</td><td class="n">约 863</td><td>1,000 − 137</td></tr>
+        <tr><td>单次回测耗时</td><td class="n">2–5 ms</td><td>1,215 天逐日推进</td></tr>
+        <tr><td>总耗时</td><td class="n">≈ 3.0 s</td><td>863 × 3.5 ms</td></tr>
+        <tr><td>穷举对照</td><td class="n">≈ 4.5 min</td><td>只在实验章节跑一次</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn"><b>只承诺"搜到的最好一组"：</b>1,000 轮不保证找到全局最优。它的价值在于"用 1.28% 的预算拿到接近最优的解"，而"离最优差多少"可以靠穷举对照给出确定答案。</div>
+</section>
+
+<!-- ================= 7 ================= -->
+<section class="panel" id="evaluation">
+  <h2>七、回测接口与奖励映射</h2>
+  <p class="sub">搜索器只认一个约定：给一组完整参数，返回一个可比较的夏普。</p>
+
+  <div class="formula">evaluate(Candidate) → EvalResult { status: Unseen | Valid | Invalid, sharpe: double }
+reward = sharpe / (1 + |sharpe|)      // Valid 时
+reward = −1.0                          // Invalid 时</div>
+
+  <div class="scroll">
+    <table>
+      <caption>表 4　夏普到奖励的映射（用于回传，越小越差）</caption>
+      <thead><tr><th class="n">年化夏普</th><th class="n">奖励</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td class="n">4.00</td><td class="n">0.80</td><td>极好（示例中的那一轮）</td></tr>
+        <tr><td class="n">2.00</td><td class="n">0.67</td><td>很好</td></tr>
+        <tr><td class="n">1.00</td><td class="n">0.50</td><td>不错</td></tr>
+        <tr><td class="n">0.50</td><td class="n">0.33</td><td>一般</td></tr>
+        <tr><td class="n">0.00</td><td class="n">0.00</td><td>无超额</td></tr>
+        <tr><td class="n">−1.00</td><td class="n">−0.50</td><td>亏损</td></tr>
+        <tr><td class="n">无法计算</td><td class="n">−1.00</td><td>样本不足或波动为零，记 Invalid</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>回测侧的做法：根据档位还原七个参数 → 复用已算好的校准段每日 A–F 组分和开盘价 → 收盘算分 → 越过买入/卖出线则在下一交易日开盘成交 → 扣成本算净值 → 年化夏普。</p>
+
+  <div class="note"><b>为什么不用原始夏普直接回传：</b>夏普可以到 4 甚至更高，数值范围不固定，会让 UCT 的探索项失衡。压到 (−1, 1) 之后，不同分支的奖励才可比。最终排名仍用原始夏普。</div>
+</section>
+
+<!-- ================= 8 ================= -->
+<section class="panel" id="verification">
+  <h2>八、写完怎么确认搜对了</h2>
+  <ol class="steps">
+    <li><b>小规模对表。</b>只留两项参数各两档、其余各一档，总共 4 种组合。用写死的奖励表跑，检查每个组合的编号唯一、每轮最多新建一个节点、根节点访问数正好等于轮数。</li>
+    <li><b>异常路径。</b>分别构造负夏普、无效夏普、重复参数三种情况：负夏普照常回传；无效记 −1 且不进最终排名；重复参数应命中缓存、不重复回测。</li>
+    <li><b>可复现。</b>固定数据、随机种子与并列规则，连续跑两次，比较候选、缓存命中数和最佳夏普，必须逐项一致。</li>
+    <li><b>对齐穷举。</b>用一个小网格（比如 3 项各 3 档 = 27 种）穷举，确认 MCTS 在足够预算下能找到同一个最优；再与"相同回测次数的随机搜索"比一次。</li>
+  </ol>
+
+  <div class="takeaway">
+    一棵树的正确性只取决于三件事：<b>编号唯一</b>（不重复算）、<b>回传完整</b>（路径上每个节点都记到）、<b>选择可复现</b>（并列有确定规则）。这三条过了，算法就是对的；剩下的只是预算够不够。
+  </div>
+</section>
+
+
+<!-- ================= 9 ================= -->
+<section class="panel" id="riskmcts">
+  <h2>九、和 RiskMiner 是什么关系：借了什么、省了什么</h2>
+  <p class="sub">这一节回答一个必须说清的问题——本文的树搜索，哪些来自论文，哪些是自己定的。</p>
+
+  <div class="note warn"><b>先纠正一个常见误解：</b>UCT 不是 RiskMiner 提出的。它是 Kocsis 与 Szepesvári 在 2006 年给出的经典选择公式（本页页脚有出处）。RiskMiner 用的是 <b>PUCT</b>，而且带一个训练出来的策略网络作先验。</div>
+
+  <h3>RiskMiner 的选择公式（论文式 (6)）</h3>
+  <div class="formula">a<sub>t</sub> = argmax<sub>a</sub> [ Q(s,a) + P(s,a) · √(Σ<sub>b</sub> N(s,b)) / (1 + N(s,a)) ]</div>
+  <p>其中 <code>P(s,a)</code> 由<b>风险策略网络</b> π<sub>risk</sub>(s) 给出，是新展开边的先验概率；<code>Q(s,a)</code> 是该边的价值。注意它和 UCT 的两处不同：<b>分母是 1+N</b>（不是 N），<b>探索项乘了先验 P</b>。</p>
+
+  <h3>逐项对照</h3>
+  <div class="scroll">
+    <table>
+      <caption>表 5　RiskMiner 与本系统的实现对照</caption>
+      <thead><tr><th>维度</th><th>RiskMiner（2024）</th><th>本系统</th><th>差异原因</th></tr></thead>
+      <tbody>
+        <tr><td>状态</td><td>已生成的 RPN 表达式前缀（一串 Token）</td><td>已确定的组权重（7 维中的前 d 维）</td><td>搜索对象从公式换成权重</td></tr>
+        <tr><td>动作</td><td>选下一个 Token，分支数不固定</td><td>给下一组选一档，固定 5 个分支</td><td>档位空间是人工划定的</td></tr>
+        <tr><td>深度</td><td>直到 END Token，表达式长度不定</td><td>固定 7 层</td><td>参数个数固定</td></tr>
+        <tr><td>选择规则</td><td><b>PUCT</b>：Q + P·√ΣN/(1+N)</td><td><b>UCT</b>：Q/N + c·√(lnN父/N)</td><td>本系统不需要先验也能收敛</td></tr>
+        <tr><td>先验</td><td>风险策略网络 π<sub>risk</sub>（GRU）给每条边打分</td><td>无，五个分支等概率</td><td>复现策略网络成本超出本科范围</td></tr>
+        <tr><td>奖励</td><td><b>稠密</b>：中间状态算 IC 给中间奖励，终止给最终奖励</td><td><b>稀疏</b>：只在叶子评估一次（回测夏普）</td><td>权重组合不像表达式那样有"半成品"可评</td></tr>
+        <tr><td>风险偏好</td><td>风险寻求：优化<b>最优情形</b>而非平均</td><td>平均（当前实现）</td><td>可选改造见下文</td></tr>
+        <tr><td>搜索对象规模</td><td>公式空间，约 10¹³ 量级</td><td>7 参数 × 5 档 = 78,125</td><td>小到可以穷举验证</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="takeaway">
+    <b>一句话：</b>本文借的是 RiskMiner 的<b>建模思路</b>（把搜索问题写成 MDP，用树搜索利用解空间结构），省掉的是它的<b>策略网络与稠密奖励</b>，选择规则退回到经典 UCT。论文里应写成"借鉴其 MDP + 树搜索框架，并将搜索对象由公式改为权重"，而不是"复现其 MCTS 算法"。
+  </div>
+
+  <h3>如果要把"风险寻求"做进来（可选，改动很小）</h3>
+  <p>RiskMiner 的风险寻求体现在"优化最优情形"。在本系统里可以用一个上偏聚合替代平均：</p>
+  <div class="formula">Q(s) = (1 − λ) × 均值 + λ × 最大值        λ = 0.3（可调）</div>
+  <p>回传时不再只累加 rewardSum，而是同时记 maxReward；节点价值取两者的凸组合。λ=0 退化为标准 UCT，λ→1 则完全按最好的一轮走。这样既保留了"探索最优情形"的意图，又不需要训练策略网络。</p>
+  <div class="note">答辩时的说法：<b>"风险寻求我们做了简化——用上偏聚合代替策略网络，效果是把预算更多压在高分分支上。"</b>承认简化，比含糊地称"复现"更稳。</div>
+</section>
+
+<footer class="note" style="border:none;background:none;padding-left:0">
+  UCT 出处：<a href="https://aima.cs.berkeley.edu/~russell/classes/cs294/s11/readings/Kocsis%2BSzepesvari%3A2006.pdf">Kocsis &amp; Szepesvári, Bandit Based Monte-Carlo Planning, 2006</a>。评分口径见 <a href="03-个股评分与MCTS系数搜索.html">六组评分公式</a>。
+</footer>
+
+
+<script>
+(() => {
+  const box  = document.getElementById('demo');
+  const wrap = box.closest('.demo-wrap');
+  const q    = (sel) => wrap.querySelector(sel);
+
+  const LEVELS = [
+    { key:'kA',   tiers:['0','.10','.20','.30','.40'] },
+    { key:'kB',   tiers:['0','.10','.20','.30','.40'] },
+    { key:'kC',   tiers:['0','.05','.10','.15','.20'] },
+    { key:'kD',   tiers:['0','.05','.10','.15','.20'] },
+    { key:'kE',   tiers:['0','.05','.10','.15','.20'] },
+    { key:'kF',   tiers:['0','.10','.20','.30','.40'] },
+    { key:'bias', tiers:['.40','.45','.50','.55','.60'] },
+  ];
+  const PATH = [3,2,2,1,2,2,2];              // 本轮选中的档位下标
+  const ROOT_VISITS = 20;
+  const KIDS = [ {n:3,m:0.20}, {n:6,m:0.55}, {n:4,m:0.52}, {n:2,m:0.48}, {n:5,m:0.35} ];
+  const C = 0.6;
+
+  const W = 1000, H = 540;
+  const COLX = [120, 340, 500, 660, 880];
+  const rowY = (i) => 100 + i * 66;          // i = 0..6
+  const ROOT = { x: 500, y: 30 };
+
+  const uct = (m, n) => n === 0 ? Infinity : m + C * Math.sqrt(Math.log(ROOT_VISITS) / n);
+  const fmt = (x) => x.toFixed(2);
+
+  // ---- 建树：根 + 7×5 个档位格 ----
+  const cells = LEVELS.map((lv, i) => lv.tiers.map((t, j) => {
+    const d = document.createElement('div');
+    d.className = 'node dim';
+    d.dataset.level = i; d.dataset.tier = j;
+    d.dataset.x = COLX[j]; d.dataset.y = rowY(i);
+    d.style.left = (COLX[j] / W * 100) + '%';
+    d.style.top  = (rowY(i) / H * 100) + '%';
+    d.innerHTML = '<span class="v">' + lv.key + ' = ' + t + '</span><span class="u"></span>';
+    box.appendChild(d);
+    return d;
+  }));
+
+  const rootEl = document.createElement('div');
+  rootEl.className = 'node dim';
+  rootEl.dataset.x = ROOT.x; rootEl.dataset.y = ROOT.y;
+  rootEl.style.left = (ROOT.x / W * 100) + '%';
+  rootEl.style.top  = (ROOT.y / H * 100) + '%';
+  rootEl.innerHTML = '<span class="v">根节点</span><span class="u" data-root>访问 20 次</span>';
+  box.appendChild(rootEl);
+
+  const gEdges = box.querySelector('[data-edges]');
+  function clearEdges(){ while (gEdges.firstChild) gEdges.removeChild(gEdges.firstChild); }
+  function line(a, b, cls){
+    const el = document.createElementNS('http://www.w3.org/2000/svg','line');
+    el.setAttribute('x1', a.dataset.x); el.setAttribute('y1', a.dataset.y);
+    el.setAttribute('x2', b.dataset.x); el.setAttribute('y2', b.dataset.y);
+    if (cls) el.setAttribute('class', cls);
+    gEdges.appendChild(el);
+    return el;
+  }
+
+  const el = {
+    caption: q('[data-caption]'), phase: q('[data-phase]'),
+    next: q('[data-next]'), back: q('[data-back]'), play: q('[data-play]'),
+  };
+
+  function reset(){
+    cells.forEach(row => row.forEach(c => { c.className = 'node dim'; c.querySelector('.u').textContent = ''; }));
+    rootEl.className = 'node dim';
+    rootEl.querySelector('[data-root]').textContent = '访问 20 次';
+    clearEdges();
+  }
+
+  const STEPS = [
+    { phase:'0 / 5 · 起点',
+      caption:'整棵树有 7 层、每层 5 个档位。根节点下面先选 kA，再选 kB……走满七层才得到一组完整参数。灰色格子表示还没走到。' },
+    { phase:'1 / 5 · 选择',
+      caption:'根节点已累计 20 轮。给第 1 层五个档位各算一次 UCT，最高的是 kA=0.30（1.21），本轮从这里往下走。',
+      choose:true },
+    { phase:'2 / 5 · 扩展',
+      caption:'kA=0.30 这个节点还没有孩子，于是为它展开第 2 层的五个档位。此刻树里只多了 5 个候选，其余分支仍未访问。',
+      expand:true },
+    { phase:'3 / 5 · 模拟',
+      caption:'从 kB 开始，kC~bias 随机补齐（虚线格），凑成一组完整参数：.30/.20/.10/.05/.10/.20/.50。回测得夏普 4.00 → 奖励 0.80。',
+      ghost:true },
+    { phase:'4 / 5 · 回传',
+      caption:'0.80 沿走过的三个树节点回传：kA=0.30 变 3 次/0.59；根节点 21 次。虚线部分是模拟里的随机补齐，不会变成树节点。',
+      backprop:true },
+    { phase:'5 / 5 · 继续',
+      caption:'下一轮又从根开始，重复 1000 次。1,000 ÷ 78,125 = 1.28%，这就是 MCTS 用少量预算逼近最优的方式。',
+      done:true },
+  ];
+
+  let step = 0, timer = null;
+
+  function render(){
+    const st = STEPS[step];
+    reset();
+    rootEl.className = 'node lit';
+
+    if (step >= 1 && step <= 4) {
+      KIDS.forEach((k, j) => {
+        const c = cells[0][j];
+        c.className = 'node cand';
+        const u = k.n === 0 ? '未试' : fmt(uct(k.m, k.n));
+        c.querySelector('.u').textContent = 'UCT ' + u;
+        line(rootEl, c, 'dash');
+      });
+    }
+    if (step >= 1 && step <= 4) {
+      const pick = cells[0][PATH[0]];
+      pick.className = 'node pick';
+      line(rootEl, pick, 'hot');
+      if (step >= 4) {
+        pick.querySelector('.u').textContent = '3 次 · 0.59';
+        rootEl.querySelector('[data-root]').textContent = '访问 21 次';
+      } else {
+        pick.querySelector('.u').textContent = 'UCT 1.21';
+      }
+    }
+    if (step >= 2 && step < 4) {
+      cells[1].forEach((c, j) => {
+        c.className = 'node cand';
+        c.querySelector('.u').textContent = j === PATH[1] ? '本轮选中' : '未试';
+        line(cells[0][PATH[0]], c, 'dash');
+      });
+      cells[1][PATH[1]].className = 'node pick';
+    }
+    if (step === 3 || step === 4) {
+      // 虚线随机补齐路径
+      for (let i = 1; i < 7; i++) {
+        const c = cells[i][PATH[i]];
+        c.className = i === 1 ? 'node pick' : 'node ghost';
+        c.querySelector('.u').textContent = i === 1 ? (step === 4 ? '1 次 · 0.80' : '0 次') : '随机补齐';
+        if (i > 1) line(cells[i-1][PATH[i-1]], c, 'dash');
+      }
+      if (step === 4) {
+        cells[1][PATH[1]].querySelector('.u').textContent = '1 次 · 0.80';
+      }
+    }
+    if (step >= 2 && step <= 4) {
+      // 已走过的实线路径：根 → kA → kB
+      line(rootEl, cells[0][PATH[0]], step === 4 ? 'hot flow' : 'hot');
+      line(cells[0][PATH[0]], cells[1][PATH[1]], step === 4 ? 'hot flow' : 'hot');
+    }
+    if (step === 4) {
+      rootEl.classList.add('pulse');
+      cells[0][PATH[0]].classList.add('pulse');
+    }
+    if (step === 5) {
+      // 展示最终统计
+      cells.forEach(row => row.forEach(c => { c.className = 'node old'; }));
+      cells[0][PATH[0]].className = 'node old pick';
+      cells[1][PATH[1]].className = 'node old pick';
+      line(rootEl, cells[0][PATH[0]], 'hot');
+      line(cells[0][PATH[0]], cells[1][PATH[1]], 'hot');
+      rootEl.className = 'node lit';
+      rootEl.querySelector('[data-root]').textContent = '访问 21 次';
+    }
+
+    el.caption.textContent = st.caption;
+    el.phase.textContent = st.phase;
+    el.back.disabled = step === 0;
+    el.next.textContent = step === 0 ? '开始演示' : step === 5 ? '重新演示' : '下一步';
+  }
+
+  function go(d){
+    if (d > 0 && step === 5) step = 0;
+    else step = Math.min(5, Math.max(0, step + d));
+    render();
+  }
+  function auto(){
+    if (timer){ clearInterval(timer); timer = null; el.play.textContent = '自动播放'; el.play.setAttribute('aria-pressed','false'); return; }
+    timer = setInterval(() => { step = step === 5 ? 0 : step + 1; render(); }, 1800);
+    el.play.textContent = '暂停'; el.play.setAttribute('aria-pressed','true');
+  }
+
+  el.next.addEventListener('click', () => { if (timer) auto(); go(1); });
+  el.back.addEventListener('click', () => { if (timer) auto(); go(-1); });
+  el.play.addEventListener('click', auto);
+  render();
+})();
+</script>
+
+</main>
+</div>
+</body>
+</html>
